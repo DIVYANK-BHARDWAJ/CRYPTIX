@@ -1,0 +1,139 @@
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  CurrentClueResponse,
+  EventStatusResponse,
+  InvestigationNotebookResponse,
+  ParticipantResultResponse,
+  SubmitAnswerResponse,
+  TeamProgressResponse,
+} from '@cryptix/shared';
+import { apiRequest } from '@/lib/api-client';
+
+function jitterMs(baseMs: number): number {
+  return baseMs + Math.floor(Math.random() * 1200);
+}
+
+export function useBroadcastProgressSync(enabled: boolean) {
+  const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!enabled || typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('cryptix_progress_sync');
+    channel.onmessage = () => {
+      void qc.invalidateQueries({ queryKey: ['clues', 'current'] });
+      void qc.invalidateQueries({ queryKey: ['teams', 'me', 'progress'] });
+      void qc.invalidateQueries({ queryKey: ['event', 'status'] });
+    };
+    return () => channel.close();
+  }, [enabled, qc]);
+}
+
+export function notifyTabsProgressChanged(): void {
+  if (typeof BroadcastChannel === 'undefined') return;
+  const channel = new BroadcastChannel('cryptix_progress_sync');
+  channel.postMessage({ type: 'PROGRESS_UPDATED', at: Date.now() });
+  channel.close();
+}
+
+export function useEventStatus(fastPoll = false) {
+  return useQuery({
+    queryKey: ['event', 'status'],
+    queryFn: () => apiRequest<EventStatusResponse>('/event/status'),
+    refetchInterval: () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return 20_000;
+      }
+      return jitterMs(fastPoll ? 3500 : 12_000);
+    },
+    refetchIntervalInBackground: true,
+  });
+}
+
+export function useCurrentClue(enabled: boolean) {
+  return useQuery({
+    queryKey: ['clues', 'current'],
+    queryFn: () => apiRequest<CurrentClueResponse>('/clues/current'),
+    enabled,
+    refetchInterval: () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return 10_000;
+      }
+      return jitterMs(4000);
+    },
+    refetchIntervalInBackground: true,
+  });
+}
+
+export function useTeamProgress(enabled: boolean) {
+  return useQuery({
+    queryKey: ['teams', 'me', 'progress'],
+    queryFn: () => apiRequest<TeamProgressResponse>('/teams/me/progress'),
+    enabled,
+    refetchInterval: () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return false;
+      }
+      return jitterMs(10_000);
+    },
+  });
+}
+
+export function useParticipantResults(enabled: boolean) {
+  return useQuery({
+    queryKey: ['teams', 'me', 'results'],
+    queryFn: () => apiRequest<ParticipantResultResponse>('/teams/me/results'),
+    enabled,
+  });
+}
+
+export function useTeamNotebook(enabled: boolean) {
+  return useQuery({
+    queryKey: ['teams', 'me', 'notebook'],
+    queryFn: () => apiRequest<InvestigationNotebookResponse>('/teams/me/notebook'),
+    enabled,
+    staleTime: 10_000,
+  });
+}
+
+export async function downloadCurrentResource(resourceId: string) {
+  return apiRequest<{
+    resourceId: string;
+    downloadUrl: string;
+    fileName: string;
+    mimeType: string;
+    expiresInSeconds: number;
+  }>(`/clues/current/resources/${resourceId}/download`);
+}
+
+export function useSubmitAnswer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      clueId: string;
+      requestId: string;
+      answer?: string;
+      answers?: Record<string, string>;
+    }) =>
+      apiRequest<SubmitAnswerResponse>('/clues/answer', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (res) => {
+      if (res.result === 'CORRECT' || res.result === 'FINISHED') {
+        void qc.invalidateQueries({ queryKey: ['clues', 'current'] });
+        void qc.invalidateQueries({ queryKey: ['teams', 'me', 'progress'] });
+        void qc.invalidateQueries({ queryKey: ['teams', 'me', 'notebook'] });
+        void qc.invalidateQueries({ queryKey: ['event', 'status'] });
+        notifyTabsProgressChanged();
+      } else {
+        void qc.invalidateQueries({ queryKey: ['teams', 'me', 'progress'] });
+      }
+    },
+    onError: () => {
+      void qc.invalidateQueries({ queryKey: ['clues', 'current'] });
+      void qc.invalidateQueries({ queryKey: ['teams', 'me', 'progress'] });
+      void qc.invalidateQueries({ queryKey: ['event', 'status'] });
+    },
+  });
+}

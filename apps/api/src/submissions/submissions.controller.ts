@@ -1,0 +1,27 @@
+import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { SubmitAnswerResponse } from '@cryptix/shared';
+import { TeamAuthGuard } from '../auth/guards/team-auth.guard';
+import { CurrentTeam } from '../auth/decorators/current-subject.decorator';
+import { ValidatedTeamSession } from '../auth/session.service';
+import { SubmitAnswerDto } from './dto/submit-answer.dto';
+import { SubmissionsService } from './submissions.service';
+
+@ApiTags('Clues')
+@Controller('clues')
+@UseGuards(TeamAuthGuard)
+export class SubmissionsController {
+  constructor(private readonly submissionsService: SubmissionsService) {}
+
+  @Post('answer')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 40, ttl: 60000 } })
+  @ApiOperation({ summary: 'Submit an answer for the current authorized clue' })
+  async submitAnswer(
+    @CurrentTeam() team: ValidatedTeamSession['team'],
+    @Body() dto: SubmitAnswerDto,
+  ): Promise<SubmitAnswerResponse> {
+    return this.submissionsService.submitAnswer(team.id, team.eventId, dto);
+  }
+}

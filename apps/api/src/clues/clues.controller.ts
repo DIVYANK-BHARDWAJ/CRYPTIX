@@ -1,0 +1,359 @@
+import { Controller, Get, HttpStatus, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { ClueStatus, EventStatus, TeamStatus } from '@prisma/client';
+import {
+  AnswerFieldInputType as SharedInputType,
+  AnswerFieldValidationType as SharedValidationType,
+  ClueDifficulty as SharedClueDifficulty,
+  CRYPTIX_ERROR_CODES,
+  CurrentClueResponse,
+  CurrentClueState,
+  EventStatus as SharedEventStatus,
+  ResourceDownloadUrlResponse,
+} from '@cryptix/shared';
+import { PrismaService } from '../prisma/prisma.service';
+import { TeamAuthGuard } from '../auth/guards/team-auth.guard';
+import { CurrentTeam } from '../auth/decorators/current-subject.decorator';
+import { ValidatedTeamSession } from '../auth/session.service';
+import { CompetitionClockService } from '../events/competition-clock.service';
+import { CryptixHttpException } from '../common/exceptions/cryptix.exception';
+import { EvidenceStorageService } from '../resources/evidence-storage.service';
+
+@ApiTags('Clues')
+@Controller('clues')
+@UseGuards(TeamAuthGuard)
+export class CluesController {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly clockService: CompetitionClockService,
+    private readonly evidenceStorage: EvidenceStorageService,
+  ) {}
+
+  @Get('current')
+  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @ApiOperation({ summary: 'Retrieve the authenticated team current authorized clue' })
+  async getCurrentClue(
+    @CurrentTeam() authTeam: ValidatedTeamSession['team'],
+  ): Promise<CurrentClueResponse> {
+    const serverNow = new Date();
+
+    const [event, team, solvedCount] = await Promise.all([
+      this.prisma.event.findUnique({
+        where: { id: authTeam.eventId },
+        select: {
+          id: true,
+          status: true,
+          durationSeconds: true,
+          expectedClueCount: true,
+          startedAt: true,
+          endsAt: true,
+          pausedAt: true,
+          completedAt: true,
+          totalPausedMilliseconds: true,
+        },
+      }),
+      this.prisma.team.findUnique({
+        where: { id: authTeam.id },
+        select: {
+          teamName: true,
+          score: true,
+          currentClueOrder: true,
+          status: true,
+        },
+      }),
+      this.prisma.solve.count({
+        where: { teamId: authTeam.id },
+      }),
+    ]);
+
+    if (!event || !team) {
+      return {
+        status: 'CANCELLED',
+        team: {
+          teamName: authTeam.teamName,
+          score: authTeam.score,
+          solvedCount,
+        },
+        clue: null,
+        timing: {
+          serverNow: serverNow.toISOString(),
+          remainingMilliseconds: 0,
+          startedAt: null,
+          endsAt: null,
+          eventStatus: SharedEventStatus.CANCELLED,
+        },
+      };
+    }
+
+    const timingDto = this.clockService.buildTimingDto(event, serverNow);
+    const state = this.resolveState(team.status, event.status, serverNow, event.endsAt);
+
+    if (state !== 'ACTIVE') {
+      return {
+        status: state,
+        team: {
+          teamName: team.teamName,
+          score: team.score,
+          solvedCount,
+        },
+        clue: null,
+        timing: {
+          serverNow: timingDto.serverNow,
+          remainingMilliseconds: timingDto.remainingMilliseconds,
+          startedAt: timingDto.startedAt,
+          endsAt: timingDto.endsAt,
+          eventStatus: timingDto.status,
+        },
+      };
+    }
+
+    const [clue, totalPublishedClues] = await Promise.all([
+      this.prisma.clue.findFirst({
+        where: {
+          eventId: event.id,
+          order: team.currentClueOrder,
+          status: ClueStatus.PUBLISHED,
+        },
+        select: {
+          id: true,
+          order: true,
+          title: true,
+          questionText: true,
+          points: true,
+          difficulty: true,
+          answerFields: {
+            select: {
+              id: true,
+              fieldKey: true,
+              label: true,
+              inputType: true,
+              validationType: true,
+              displayOrder: true,
+              required: true,
+              unit: true,
+              roundingHint: true,
+            },
+            orderBy: { displayOrder: 'asc' },
+          },
+          variants: {
+            where: { teamId: authTeam.id },
+            select: {
+              id: true,
+              questionTextOverride: true,
+              resources: {
+                select: {
+                  id: true,
+                  displayName: true,
+                  originalFileName: true,
+                  mimeType: true,
+                  fileSizeBytes: true,
+                },
+                orderBy: { originalFileName: 'asc' },
+              },
+            },
+            take: 1,
+          },
+          resources: {
+            select: {
+              id: true,
+              displayName: true,
+              originalFileName: true,
+              mimeType: true,
+              fileSizeBytes: true,
+            },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      }),
+      this.prisma.clue.count({
+        where: {
+          eventId: event.id,
+          status: ClueStatus.PUBLISHED,
+        },
+      }),
+    ]);
+
+    return {
+      status: clue ? 'ACTIVE' : 'WAITING',
+      team: {
+        teamName: team.teamName,
+        score: team.score,
+        solvedCount,
+      },
+      clue: clue
+        ? {
+            id: clue.id,
+            order: clue.order,
+            totalClues: totalPublishedClues || event.expectedClueCount,
+            title: clue.title,
+            questionText: clue.variants[0]?.questionTextOverride ?? clue.questionText,
+            points: clue.points,
+            difficulty: clue.difficulty as unknown as SharedClueDifficulty,
+            answerFields: clue.answerFields.map((f) => ({
+              id: f.id,
+              fieldKey: f.fieldKey,
+              label: f.label,
+              inputType: f.inputType as unknown as SharedInputType,
+              validationType: f.validationType as unknown as SharedValidationType,
+              displayOrder: f.displayOrder,
+              required: f.required,
+              unit: f.unit,
+              roundingHint: f.roundingHint,
+            })),
+            resources:
+              clue.variants[0] && clue.variants[0].resources.length > 0
+                ? clue.variants[0].resources
+                : clue.resources,
+          }
+        : null,
+      timing: {
+        serverNow: timingDto.serverNow,
+        remainingMilliseconds: timingDto.remainingMilliseconds,
+        startedAt: timingDto.startedAt,
+        endsAt: timingDto.endsAt,
+        eventStatus: timingDto.status,
+      },
+    };
+  }
+
+  @Get('current/resources/:resourceId/download')
+  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @ApiOperation({ summary: 'Generate short-lived signed download URL for an authorized current clue resource' })
+  async downloadCurrentResource(
+    @CurrentTeam() authTeam: ValidatedTeamSession['team'],
+    @Param('resourceId', ParseUUIDPipe) resourceId: string,
+  ): Promise<ResourceDownloadUrlResponse> {
+    const serverNow = new Date();
+    const [event, team] = await Promise.all([
+      this.prisma.event.findUnique({
+        where: { id: authTeam.eventId },
+        select: {
+          id: true,
+          status: true,
+          durationSeconds: true,
+          startedAt: true,
+          endsAt: true,
+          pausedAt: true,
+          completedAt: true,
+          totalPausedMilliseconds: true,
+        },
+      }),
+      this.prisma.team.findUnique({
+        where: { id: authTeam.id },
+        select: { id: true, status: true, currentClueOrder: true },
+      }),
+    ]);
+
+    if (!event || !team) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.UNAUTHENTICATED,
+        'Team or event not found',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    if (team.status === TeamStatus.DISQUALIFIED) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.TEAM_DISQUALIFIED,
+        'Team is disqualified from downloading evidence',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
+    if (event.status !== EventStatus.LIVE || this.clockService.isDeadlinePassed(event, serverNow)) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.EVENT_NOT_STARTED,
+        'Evidence downloads are only available while the competition is live',
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    if (team.status === TeamStatus.COMPLETED || team.status === TeamStatus.EXPIRED) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.TEAM_COMPLETED,
+        'Team has already concluded active gameplay',
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    const currentClue = await this.prisma.clue.findFirst({
+      where: {
+        eventId: event.id,
+        order: team.currentClueOrder,
+        status: ClueStatus.PUBLISHED,
+      },
+      select: { id: true },
+    });
+
+    if (!currentClue) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.CLUE_NOT_FOUND,
+        'Current clue not found',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const variant = await this.prisma.challengeVariant.findUnique({
+      where: { teamId_clueId: { teamId: team.id, clueId: currentClue.id } },
+      select: { id: true },
+    });
+
+    if (!variant) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.RESOURCE_NOT_FOUND,
+        'Resource not found for current authorized variant',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const variantResource = await this.prisma.variantResource.findFirst({
+      where: { id: resourceId, variantId: variant.id },
+      select: {
+        id: true,
+        storageKey: true,
+        originalFileName: true,
+        mimeType: true,
+      },
+    });
+
+    if (!variantResource) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.RESOURCE_NOT_FOUND,
+        'Resource not found or does not belong to your current challenge',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const { downloadUrl, expiresInSeconds } = this.evidenceStorage.createSignedDownloadUrl({
+      storageKey: variantResource.storageKey,
+      downloadFileName: variantResource.originalFileName,
+      mimeType: variantResource.mimeType,
+    });
+
+    return {
+      resourceId: variantResource.id,
+      downloadUrl,
+      fileName: variantResource.originalFileName,
+      mimeType: variantResource.mimeType,
+      expiresInSeconds,
+    };
+  }
+
+  private resolveState(
+    teamStatus: TeamStatus,
+    eventStatus: EventStatus,
+    serverNow: Date,
+    endsAt: Date | null,
+  ): CurrentClueState {
+    if (teamStatus === TeamStatus.DISQUALIFIED) return 'DISQUALIFIED';
+    if (eventStatus === EventStatus.CANCELLED) return 'CANCELLED';
+    if (eventStatus === EventStatus.DRAFT || eventStatus === EventStatus.READY) return 'WAITING';
+    if (eventStatus === EventStatus.PAUSED) return 'PAUSED';
+    if (teamStatus === TeamStatus.COMPLETED) return 'FINISHED';
+    if (eventStatus === EventStatus.FINISHED) return 'FINISHED';
+    if (teamStatus === TeamStatus.EXPIRED) return 'EXPIRED';
+    if (endsAt && serverNow.getTime() >= endsAt.getTime()) return 'EXPIRED';
+    return 'ACTIVE';
+  }
+}

@@ -1,0 +1,14 @@
+:root {
+  --cryptix-bg-primary: #090b10;
+  --cryptix-bg-surface: #11151d;
+  --cryptix-bg-elevated: #171c26;
+  --cryptix-border: #232a38;
+  --cryptix-border-accent: rgba(6, 182, 212, 0.35);
+  --cryptix-text-primary: #f1f5f9;
+  --cryptix-text-muted: #94a3b8;
+  --cryptix-accent-cyan: #06b6d4;
+  --cryptix-accent-blue: #3b82f6;
+  --cryptix-danger: #ef4444;
+  --cryptix-success: #10b981;
+  --cryptix-warning: #f59e0b;
+}

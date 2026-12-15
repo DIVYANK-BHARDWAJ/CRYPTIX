@@ -1,0 +1,36 @@
+{
+  "name": "cryptix",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CRYPTIX — Investigate. Decode. Conquer. Competitive digital investigation platform.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,blue \"npm --workspace=@cryptix/api run dev\" \"npm --workspace=@cryptix/web run dev\"",
+    "build": "npm --workspace=@cryptix/shared run build && npm --workspace=@cryptix/api run build && npm --workspace=@cryptix/web run build",
+    "lint": "npm --workspace=@cryptix/shared run lint && npm --workspace=@cryptix/api run lint && npm --workspace=@cryptix/web run lint",
+    "typecheck": "npm --workspace=@cryptix/shared run typecheck && npm --workspace=@cryptix/api run typecheck && npm --workspace=@cryptix/web run typecheck",
+    "test": "npm --workspace=@cryptix/api run test && npm --workspace=@cryptix/web run test",
+    "db:migrate": "npm --workspace=@cryptix/api run db:migrate",
+    "db:seed": "npm --workspace=@cryptix/api run db:seed",
+    "db:generate": "npm --workspace=@cryptix/api run db:generate",
+    "s3:init": "node scripts/init-minio-bucket.mjs",
+    "admin:create": "npm --workspace=@cryptix/api run admin:create",
+    "admin:reset-password": "npm --workspace=@cryptix/api run admin:reset-password",
+    "admin:deactivate": "npm --workspace=@cryptix/api run admin:deactivate",
+    "content:import": "npx ts-node -P apps/api/tsconfig.json scripts/content-cli.ts import",
+    "content:generate": "npx ts-node -P apps/api/tsconfig.json scripts/content-cli.ts generate",
+    "content:verify": "npx ts-node -P apps/api/tsconfig.json scripts/content-cli.ts verify",
+    "content:readiness": "npx ts-node -P apps/api/tsconfig.json scripts/content-cli.ts readiness"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.50.1",
+    "concurrently": "9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

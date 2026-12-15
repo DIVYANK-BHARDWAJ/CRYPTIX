@@ -1,0 +1,517 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EventStatus {
+  DRAFT
+  READY
+  LIVE
+  PAUSED
+  FINISHED
+  CANCELLED
+}
+
+enum TeamStatus {
+  REGISTERED
+  ACTIVE
+  COMPLETED
+  EXPIRED
+  DISQUALIFIED
+}
+
+enum ClueDifficulty {
+  EASY
+  MEDIUM
+  HARD
+  EXPERT
+}
+
+enum ClueStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AnswerNormalizationMode {
+  EXACT
+  CASE_INSENSITIVE
+  TRIM_CASE_INSENSITIVE
+  ALPHANUMERIC_UPPER
+}
+
+enum SubmissionResultStatus {
+  CORRECT
+  INCORRECT
+  REJECTED_EVENT_NOT_LIVE
+  REJECTED_EVENT_EXPIRED
+  REJECTED_TEAM_INELIGIBLE
+  REJECTED_STALE_CLUE
+}
+
+enum AuditActorType {
+  ADMIN
+  SYSTEM
+}
+
+enum ResultStatus {
+  FINALIZED
+  PUBLISHED
+}
+
+enum QualificationStatus {
+  QUALIFIED
+  ELIMINATED
+  DISQUALIFIED
+  NOT_PARTICIPATED
+}
+
+enum SessionSubjectType {
+  TEAM
+  ADMIN
+}
+
+enum AnswerFieldInputType {
+  TEXT
+  IDENTIFIER
+  INTEGER
+  CURRENCY
+  DECIMAL
+  PERCENTAGE
+  IDENTIFIER_SET
+}
+
+enum AnswerFieldValidationType {
+  EXACT_TEXT
+  CASE_INSENSITIVE_IDENTIFIER
+  INTEGER
+  CURRENCY
+  FIXED_DECIMAL
+  PERCENTAGE
+  UNORDERED_SET
+  ACCEPTED_REPRESENTATIONS
+}
+
+enum ResourceVerificationStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum ContentGenerationJobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model Event {
+  id                      String      @id @default(uuid()) @db.Uuid
+  name                    String      @db.VarChar(160)
+  description             String?     @db.Text
+  participantInstructions String?     @db.Text
+  status                  EventStatus @default(DRAFT)
+  durationSeconds         Int         @default(3600)
+  expectedClueCount       Int         @default(10)
+  qualificationCount        Int         @default(1)
+  participantRankVisible    Boolean     @default(false)
+  submissionCooldownSeconds Int         @default(3)
+  contentVersion            Int         @default(1)
+  startedAt                 DateTime?   @db.Timestamptz(3)
+  endsAt                  DateTime?   @db.Timestamptz(3)
+  pausedAt                DateTime?   @db.Timestamptz(3)
+  completedAt             DateTime?   @db.Timestamptz(3)
+  finalizedAt             DateTime?   @db.Timestamptz(3)
+  totalPausedMilliseconds Int         @default(0)
+  createdAt               DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime    @updatedAt @db.Timestamptz(3)
+  version                 Int         @default(1)
+
+  teams       Team[]
+  clues       Clue[]
+  submissions Submission[]
+  solves      Solve[]
+  pauses                EventPause[]
+  auditLogs             AdminAuditLog[]
+  result                EventResult?
+  challengeVariants     ChallengeVariant[]
+  contentGenerationJobs ContentGenerationJob[]
+
+  @@index([status])
+  @@index([status, endsAt])
+  @@index([createdAt(sort: Desc)])
+}
+
+model Team {
+  id                 String     @id @default(uuid()) @db.Uuid
+  eventId            String     @db.Uuid
+  teamName           String     @db.VarChar(120)
+  teamCode           String     @db.VarChar(64)
+  captainName        String?    @db.VarChar(120)
+  participantCount   Int?
+  externalRef        String?    @db.VarChar(120)
+  credentialHash     String     @db.Text
+  currentClueOrder   Int        @default(1)
+  score              Int        @default(0)
+  startedAt          DateTime?  @db.Timestamptz(3)
+  completedAt        DateTime?  @db.Timestamptz(3)
+  disqualifiedAt     DateTime?  @db.Timestamptz(3)
+  disqualifiedReason String?    @db.Text
+  lastActiveAt              DateTime?  @db.Timestamptz(3)
+  lastIncorrectSubmissionAt DateTime?  @db.Timestamptz(3)
+  status                    TeamStatus @default(REGISTERED)
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  submissions Submission[]
+  solves      Solve[]
+  sessions          Session[]
+  teamResults       TeamResult[]
+  challengeVariants ChallengeVariant[]
+
+  @@unique([eventId, teamCode])
+  @@unique([eventId, id])
+  @@index([teamCode])
+  @@index([eventId, status])
+  @@index([eventId, lastActiveAt])
+  @@index([eventId, currentClueOrder])
+  @@index([eventId, score(sort: Desc), completedAt(sort: Asc)])
+}
+
+model Clue {
+  id                      String                  @id @default(uuid()) @db.Uuid
+  eventId                 String                  @db.Uuid
+  order                   Int
+  title                   String                  @db.VarChar(200)
+  questionText            String                  @db.Text
+  organizerNotes          String?                 @db.Text
+  difficulty              ClueDifficulty          @default(MEDIUM)
+  points                  Int                     @default(100)
+  answerNormalizationMode AnswerNormalizationMode @default(TRIM_CASE_INSENSITIVE)
+  answersUpdatedAt        DateTime?               @db.Timestamptz(3)
+  status                  ClueStatus              @default(DRAFT)
+  createdAt               DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime                @updatedAt @db.Timestamptz(3)
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  answers      ClueAnswer[]
+  answerFields ChallengeAnswerField[]
+  resources    Resource[]
+  submissions  Submission[]
+  solves       Solve[]
+  variants     ChallengeVariant[]
+
+  @@unique([eventId, order])
+  @@unique([eventId, id])
+  @@index([eventId, status, order])
+}
+
+model ClueAnswer {
+  id                String                  @id @default(uuid()) @db.Uuid
+  clueId            String                  @db.Uuid
+  answerDigest      String                  @db.VarChar(128)
+  normalizationMode AnswerNormalizationMode @default(TRIM_CASE_INSENSITIVE)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+
+  clue Clue @relation(fields: [clueId], references: [id], onDelete: Cascade)
+
+  @@unique([clueId, answerDigest, normalizationMode])
+  @@index([clueId])
+}
+
+model Resource {
+  id               String   @id @default(uuid()) @db.Uuid
+  clueId           String   @db.Uuid
+  displayName      String   @db.VarChar(200)
+  originalFileName String   @db.VarChar(255)
+  storageKey       String   @unique @db.VarChar(512)
+  mimeType         String   @db.VarChar(128)
+  fileSizeBytes    Int
+  sha256Checksum   String   @db.Char(64)
+  version          Int      @default(1)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+
+  clue Clue @relation(fields: [clueId], references: [id], onDelete: Restrict)
+
+  @@index([clueId])
+}
+
+model Submission {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  eventId             String                 @db.Uuid
+  teamId              String                 @db.Uuid
+  clueId              String                 @db.Uuid
+  variantId           String?                @db.Uuid
+  requestId           String                 @db.VarChar(128)
+  submittedAnswer     String                 @db.Text
+  submittedAnswersJson Json?
+  normalizedAnswer    String                 @db.Text
+  isCorrect           Boolean
+  resultStatus        SubmissionResultStatus
+  submittedAt         DateTime               @db.Timestamptz(3)
+  elapsedMilliseconds Int
+  createdAt           DateTime               @default(now()) @db.Timestamptz(3)
+
+  event   Event             @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  team    Team              @relation(fields: [eventId, teamId], references: [eventId, id], onDelete: Restrict)
+  clue    Clue              @relation(fields: [eventId, clueId], references: [eventId, id], onDelete: Restrict)
+  variant ChallengeVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  solve   Solve?
+
+  @@unique([teamId, requestId])
+  @@unique([eventId, id])
+  @@unique([eventId, teamId, clueId, id])
+  @@index([eventId, teamId, submittedAt(sort: Desc)])
+  @@index([eventId, clueId, isCorrect])
+}
+
+model Solve {
+  id                  String   @id @default(uuid()) @db.Uuid
+  eventId             String   @db.Uuid
+  teamId              String   @db.Uuid
+  clueId              String   @db.Uuid
+  submissionId        String   @unique @db.Uuid
+  awardedPoints       Int
+  firstCorrectAt      DateTime @db.Timestamptz(3)
+  elapsedMilliseconds Int
+  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+
+  event      Event      @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  team       Team       @relation(fields: [eventId, teamId], references: [eventId, id], onDelete: Restrict)
+  clue       Clue       @relation(fields: [eventId, clueId], references: [eventId, id], onDelete: Restrict)
+  submission Submission @relation(fields: [eventId, teamId, clueId, submissionId], references: [eventId, teamId, clueId, id], onDelete: Restrict)
+
+  @@unique([teamId, clueId])
+  @@unique([eventId, teamId, clueId, submissionId])
+  @@index([eventId, teamId])
+  @@index([eventId, elapsedMilliseconds, firstCorrectAt])
+}
+
+model EventPause {
+  id        String    @id @default(uuid()) @db.Uuid
+  eventId   String    @db.Uuid
+  pausedAt  DateTime  @db.Timestamptz(3)
+  resumedAt DateTime? @db.Timestamptz(3)
+  pausedBy  String    @db.Uuid
+  resumedBy String?   @db.Uuid
+  reason    String?   @db.Text
+
+  event         Event      @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  pausedByAdmin AdminUser  @relation("PausedByAdmin", fields: [pausedBy], references: [id], onDelete: Restrict)
+  resumedByAdmin AdminUser? @relation("ResumedByAdmin", fields: [resumedBy], references: [id], onDelete: Restrict)
+
+  @@index([eventId, pausedAt])
+}
+
+model AdminUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  username     String    @unique @db.VarChar(80)
+  passwordHash String    @db.Text
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  sessions      Session[]
+  auditLogs     AdminAuditLog[]
+  pausesCreated    EventPause[]    @relation("PausedByAdmin")
+  pausesResumed    EventPause[]    @relation("ResumedByAdmin")
+  publishedResults EventResult[]   @relation("PublishedByAdmin")
+}
+
+model Session {
+  id          String             @id @default(uuid()) @db.Uuid
+  subjectType SessionSubjectType
+  teamId      String?            @db.Uuid
+  adminId     String?            @db.Uuid
+  tokenHash   String             @unique @db.Char(64)
+  expiresAt   DateTime           @db.Timestamptz(3)
+  revokedAt   DateTime?          @db.Timestamptz(3)
+  ipAddress   String?            @db.VarChar(64)
+  userAgent   String?            @db.VarChar(512)
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+  lastSeenAt  DateTime           @default(now()) @db.Timestamptz(3)
+
+  team  Team?      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  admin AdminUser? @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, revokedAt, expiresAt])
+  @@index([adminId, revokedAt, expiresAt])
+}
+
+model AdminAuditLog {
+  id            String         @id @default(uuid()) @db.Uuid
+  actorType     AuditActorType @default(ADMIN)
+  adminId       String?        @db.Uuid
+  eventId       String?        @db.Uuid
+  action        String         @db.VarChar(120)
+  targetType    String         @db.VarChar(80)
+  targetId      String?        @db.VarChar(128)
+  changes       Json?
+  reason        String?        @db.Text
+  correlationId String?        @db.VarChar(128)
+  occurredAt    DateTime       @default(now()) @db.Timestamptz(3)
+
+  admin AdminUser? @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  event Event?     @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, occurredAt(sort: Desc)])
+  @@index([adminId, occurredAt(sort: Desc)])
+  @@index([action, occurredAt(sort: Desc)])
+}
+
+model EventResult {
+  id                   String       @id @default(uuid()) @db.Uuid
+  eventId              String       @unique @db.Uuid
+  rankingPolicyVersion String       @default("v1") @db.VarChar(32)
+  qualificationCount   Int
+  maximumPossibleScore Int
+  effectiveEndAt       DateTime     @db.Timestamptz(3)
+  finalizedAt          DateTime     @default(now()) @db.Timestamptz(3)
+  status               ResultStatus @default(FINALIZED)
+  publishedAt          DateTime?    @db.Timestamptz(3)
+  publishedByAdminId   String?      @db.Uuid
+  integrityMetadata    Json
+  createdAt            DateTime     @default(now()) @db.Timestamptz(3)
+
+  event            Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  publishedByAdmin AdminUser?   @relation("PublishedByAdmin", fields: [publishedByAdminId], references: [id], onDelete: Restrict)
+  teamResults      TeamResult[]
+
+  @@unique([eventId, id])
+}
+
+model TeamResult {
+  id                          String              @id @default(uuid()) @db.Uuid
+  eventResultId               String              @db.Uuid
+  eventId                     String              @db.Uuid
+  teamId                      String              @db.Uuid
+  teamNameSnapshot            String              @db.VarChar(120)
+  teamCodeSnapshot            String              @db.VarChar(64)
+  finalRank                   Int?
+  finalScore                  Int
+  solvedChallengeCount        Int
+  correctAttemptCount         Int
+  incorrectAttemptCount       Int
+  lastCorrectSolveAt          DateTime?           @db.Timestamptz(3)
+  lastCorrectSolveElapsedMs   Int?
+  completedAt                 DateTime?           @db.Timestamptz(3)
+  completionElapsedMs         Int?
+  qualificationStatus         QualificationStatus
+  createdAt                   DateTime            @default(now()) @db.Timestamptz(3)
+
+  eventResult EventResult @relation(fields: [eventId, eventResultId], references: [eventId, id], onDelete: Restrict)
+  team        Team        @relation(fields: [eventId, teamId], references: [eventId, id], onDelete: Restrict)
+
+  @@unique([eventResultId, teamId])
+  @@unique([eventId, teamId])
+  @@index([eventId, finalRank])
+  @@index([eventId, qualificationStatus])
+}
+
+model ChallengeAnswerField {
+  id               String                    @id @default(uuid()) @db.Uuid
+  clueId           String                    @db.Uuid
+  fieldKey         String                    @db.VarChar(64)
+  label            String                    @db.VarChar(160)
+  inputType        AnswerFieldInputType      @default(TEXT)
+  validationType   AnswerFieldValidationType @default(CASE_INSENSITIVE_IDENTIFIER)
+  displayOrder     Int
+  required         Boolean                   @default(true)
+  unit             String?                   @db.VarChar(32)
+  roundingHint     String?                   @db.VarChar(160)
+  validationConfig Json?
+  createdAt        DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                  @updatedAt @db.Timestamptz(3)
+
+  clue Clue @relation(fields: [clueId], references: [id], onDelete: Cascade)
+
+  @@unique([clueId, fieldKey])
+  @@unique([clueId, displayOrder])
+  @@index([clueId])
+}
+
+model ChallengeVariant {
+  id                   String   @id @default(uuid()) @db.Uuid
+  eventId              String   @db.Uuid
+  teamId               String   @db.Uuid
+  clueId               String   @db.Uuid
+  contentVersion       Int      @default(1)
+  questionTextOverride String?  @db.Text
+  verified             Boolean  @default(false)
+  verificationMetadata Json?
+  createdAt            DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(3)
+
+  event       Event                @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  team        Team                 @relation(fields: [eventId, teamId], references: [eventId, id], onDelete: Restrict)
+  clue        Clue                 @relation(fields: [eventId, clueId], references: [eventId, id], onDelete: Restrict)
+  answerFields VariantAnswerField[]
+  resources   VariantResource[]
+  submissions Submission[]
+
+  @@unique([teamId, clueId])
+  @@unique([eventId, teamId, clueId])
+  @@unique([eventId, id])
+  @@index([eventId, contentVersion])
+}
+
+model VariantAnswerField {
+  id               String   @id @default(uuid()) @db.Uuid
+  variantId        String   @db.Uuid
+  fieldKey         String   @db.VarChar(64)
+  validatorVersion Int      @default(1)
+  answerDigest     String   @db.VarChar(128)
+  acceptedDigests  Json
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  variant ChallengeVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, fieldKey])
+  @@index([variantId])
+}
+
+model VariantResource {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  variantId          String                     @db.Uuid
+  displayName        String                     @db.VarChar(200)
+  originalFileName   String                     @db.VarChar(255)
+  storageKey         String                     @unique @db.VarChar(512)
+  mimeType           String                     @db.VarChar(128)
+  fileSizeBytes      Int
+  sha256Checksum     String                     @db.Char(64)
+  resourceVersion    Int                        @default(1)
+  verificationStatus ResourceVerificationStatus @default(PENDING)
+  createdAt          DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                   @updatedAt @db.Timestamptz(3)
+
+  variant ChallengeVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@unique([variantId, originalFileName])
+  @@index([variantId])
+}
+
+model ContentGenerationJob {
+  id                String                     @id @default(uuid()) @db.Uuid
+  eventId           String                     @db.Uuid
+  contentVersion    Int                        @default(1)
+  status            ContentGenerationJobStatus @default(PENDING)
+  totalTeams        Int                        @default(0)
+  completedVariants Int                        @default(0)
+  failedVariants    Int                        @default(0)
+  errorSummary      String?                    @db.Text
+  startedAt         DateTime?                  @db.Timestamptz(3)
+  completedAt       DateTime?                  @db.Timestamptz(3)
+  createdAt         DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                   @updatedAt @db.Timestamptz(3)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([eventId, createdAt(sort: Desc)])
+}

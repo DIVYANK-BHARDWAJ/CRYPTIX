@@ -1,0 +1,332 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { SessionSubjectType, TeamStatus } from '@prisma/client';
+import * as crypto from 'crypto';
+import { Request, Response } from 'express';
+import { PrismaService } from '../prisma/prisma.service';
+import { EnvConfig } from '../config/env.validation';
+
+export const TEAM_SESSION_COOKIE = 'cryptix_team_session';
+export const ADMIN_SESSION_COOKIE = 'cryptix_admin_session';
+export const TEAM_CSRF_COOKIE = 'cryptix_team_csrf';
+export const ADMIN_CSRF_COOKIE = 'cryptix_admin_csrf';
+export const CSRF_HEADER_NAME = 'x-csrf-token';
+
+export interface ValidatedTeamSession {
+  sessionId: string;
+  team: {
+    id: string;
+    eventId: string;
+    teamName: string;
+    teamCode: string;
+    status: TeamStatus;
+    currentClueOrder: number;
+    score: number;
+    startedAt: Date | null;
+    completedAt: Date | null;
+  };
+}
+
+export interface ValidatedAdminSession {
+  sessionId: string;
+  admin: {
+    id: string;
+    username: string;
+    isActive: boolean;
+    lastLoginAt: Date | null;
+  };
+}
+
+@Injectable()
+export class SessionService {
+  private readonly sessionSecret: string;
+  private readonly sessionTtlMs: number;
+  private readonly isProduction: boolean;
+  private readonly frontendOrigin: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService<EnvConfig, true>,
+  ) {
+    this.sessionSecret = this.configService.get('SESSION_SECRET', { infer: true });
+    const ttlHours = this.configService.get('SESSION_TTL_HOURS', { infer: true });
+    this.sessionTtlMs = ttlHours * 60 * 60 * 1000;
+    this.isProduction = this.configService.get('NODE_ENV', { infer: true }) === 'production';
+    this.frontendOrigin = new URL(
+      this.configService.get('FRONTEND_URL', { infer: true }),
+    ).origin;
+  }
+
+  generateRawToken(): string {
+    return crypto.randomBytes(32).toString('base64url');
+  }
+
+  hashToken(rawToken: string): string {
+    return crypto
+      .createHmac('sha256', this.sessionSecret)
+      .update(rawToken, 'utf8')
+      .digest('hex');
+  }
+
+  /**
+   * Derives a session-bound CSRF token from the session's tokenHash so CSRF
+   * tokens cannot be reused across unrelated sessions.
+   */
+  deriveCsrfToken(tokenHash: string): string {
+    return crypto
+      .createHmac('sha256', this.sessionSecret)
+      .update(`csrf:${tokenHash}`, 'utf8')
+      .digest('base64url');
+  }
+
+  constantTimeTokenHashMatch(rawToken: string, storedHash: string): boolean {
+    const computed = Buffer.from(this.hashToken(rawToken), 'hex');
+    const expected = Buffer.from(storedHash, 'hex');
+    if (computed.length !== expected.length) {
+      return false;
+    }
+    return crypto.timingSafeEqual(computed, expected);
+  }
+
+  async createTeamSession(params: {
+    teamId: string;
+    priorRawToken?: string;
+    ipAddress?: string;
+    userAgent?: string;
+  }): Promise<{ rawToken: string; csrfToken: string; expiresAt: Date }> {
+    if (params.priorRawToken) {
+      await this.revokeByRawToken(params.priorRawToken);
+    }
+
+    const rawToken = this.generateRawToken();
+    const tokenHash = this.hashToken(rawToken);
+    const csrfToken = this.deriveCsrfToken(tokenHash);
+    const expiresAt = new Date(Date.now() + this.sessionTtlMs);
+
+    await this.prisma.session.create({
+      data: {
+        subjectType: SessionSubjectType.TEAM,
+        teamId: params.teamId,
+        tokenHash,
+        expiresAt,
+        ipAddress: params.ipAddress?.slice(0, 64),
+        userAgent: params.userAgent?.slice(0, 512),
+      },
+    });
+
+    return { rawToken, csrfToken, expiresAt };
+  }
+
+  async createAdminSession(params: {
+    adminId: string;
+    priorRawToken?: string;
+    ipAddress?: string;
+    userAgent?: string;
+  }): Promise<{ rawToken: string; csrfToken: string; expiresAt: Date }> {
+    if (params.priorRawToken) {
+      await this.revokeByRawToken(params.priorRawToken);
+    }
+
+    const rawToken = this.generateRawToken();
+    const tokenHash = this.hashToken(rawToken);
+    const csrfToken = this.deriveCsrfToken(tokenHash);
+    const expiresAt = new Date(Date.now() + this.sessionTtlMs);
+
+    await this.prisma.session.create({
+      data: {
+        subjectType: SessionSubjectType.ADMIN,
+        adminId: params.adminId,
+        tokenHash,
+        expiresAt,
+        ipAddress: params.ipAddress?.slice(0, 64),
+        userAgent: params.userAgent?.slice(0, 512),
+      },
+    });
+
+    return { rawToken, csrfToken, expiresAt };
+  }
+
+  async validateTeamSession(rawToken: string): Promise<ValidatedTeamSession | null> {
+    if (!rawToken || rawToken.length < 32 || rawToken.length > 256) {
+      return null;
+    }
+
+    const tokenHash = this.hashToken(rawToken);
+    const session = await this.prisma.session.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true,
+        subjectType: true,
+        expiresAt: true,
+        revokedAt: true,
+        team: {
+          select: {
+            id: true,
+            eventId: true,
+            teamName: true,
+            teamCode: true,
+            status: true,
+            currentClueOrder: true,
+            score: true,
+            startedAt: true,
+            completedAt: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !session ||
+      session.subjectType !== SessionSubjectType.TEAM ||
+      !session.team ||
+      session.revokedAt !== null ||
+      session.expiresAt.getTime() <= Date.now()
+    ) {
+      return null;
+    }
+
+    return {
+      sessionId: session.id,
+      team: session.team,
+    };
+  }
+
+  async validateAdminSession(rawToken: string): Promise<ValidatedAdminSession | null> {
+    if (!rawToken || rawToken.length < 32 || rawToken.length > 256) {
+      return null;
+    }
+
+    const tokenHash = this.hashToken(rawToken);
+    const session = await this.prisma.session.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true,
+        subjectType: true,
+        expiresAt: true,
+        revokedAt: true,
+        admin: {
+          select: {
+            id: true,
+            username: true,
+            isActive: true,
+            lastLoginAt: true,
+          },
+        },
+      },
+    });
+
+    if (
+      !session ||
+      session.subjectType !== SessionSubjectType.ADMIN ||
+      !session.admin ||
+      !session.admin.isActive ||
+      session.revokedAt !== null ||
+      session.expiresAt.getTime() <= Date.now()
+    ) {
+      return null;
+    }
+
+    return {
+      sessionId: session.id,
+      admin: session.admin,
+    };
+  }
+
+  async revokeByRawToken(rawToken: string): Promise<void> {
+    if (!rawToken) return;
+    const tokenHash = this.hashToken(rawToken);
+    await this.prisma.session.updateMany({
+      where: { tokenHash, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async purgeExpiredSessions(): Promise<number> {
+    const result = await this.prisma.session.deleteMany({
+      where: {
+        OR: [
+          { expiresAt: { lt: new Date() } },
+          { revokedAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+        ],
+      },
+    });
+    return result.count;
+  }
+
+  setSessionCookies(
+    res: Response,
+    cookieName: typeof TEAM_SESSION_COOKIE | typeof ADMIN_SESSION_COOKIE,
+    rawToken: string,
+    csrfToken: string,
+    expiresAt: Date,
+  ): void {
+    res.cookie(cookieName, rawToken, {
+      httpOnly: true,
+      secure: this.isProduction,
+      sameSite: 'lax',
+      path: '/api/v1',
+      expires: expiresAt,
+    });
+
+    const csrfCookieName =
+      cookieName === TEAM_SESSION_COOKIE ? TEAM_CSRF_COOKIE : ADMIN_CSRF_COOKIE;
+
+    res.cookie(csrfCookieName, csrfToken, {
+      httpOnly: false,
+      secure: this.isProduction,
+      sameSite: 'lax',
+      path: '/',
+      expires: expiresAt,
+    });
+  }
+
+  clearSessionCookie(
+    res: Response,
+    cookieName: typeof TEAM_SESSION_COOKIE | typeof ADMIN_SESSION_COOKIE,
+  ): void {
+    res.clearCookie(cookieName, {
+      httpOnly: true,
+      secure: this.isProduction,
+      sameSite: 'lax',
+      path: '/api/v1',
+    });
+
+    const csrfCookieName =
+      cookieName === TEAM_SESSION_COOKIE ? TEAM_CSRF_COOKIE : ADMIN_CSRF_COOKIE;
+
+    res.clearCookie(csrfCookieName, {
+      httpOnly: false,
+      secure: this.isProduction,
+      sameSite: 'lax',
+      path: '/',
+    });
+  }
+
+  verifyCsrf(
+    req: Request,
+    csrfCookieName: typeof TEAM_CSRF_COOKIE | typeof ADMIN_CSRF_COOKIE,
+    rawSessionToken: string,
+  ): boolean {
+    const origin = req.header('origin');
+    if (origin && origin !== this.frontendOrigin) {
+      return false;
+    }
+
+    const cookieToken = req.cookies?.[csrfCookieName] as string | undefined;
+    const headerToken = req.header(CSRF_HEADER_NAME);
+    if (!cookieToken || !headerToken) {
+      return false;
+    }
+
+    const expectedCsrf = this.deriveCsrfToken(this.hashToken(rawSessionToken));
+    const a = Buffer.from(cookieToken, 'utf8');
+    const b = Buffer.from(headerToken, 'utf8');
+    const c = Buffer.from(expectedCsrf, 'utf8');
+
+    if (a.length !== b.length || a.length !== c.length || a.length === 0) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(a, b) && crypto.timingSafeEqual(a, c);
+  }
+}
