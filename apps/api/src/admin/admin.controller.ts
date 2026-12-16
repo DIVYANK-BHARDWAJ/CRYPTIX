@@ -57,7 +57,7 @@ import { AdminCluesService } from './services/admin-clues.service';
 import { AdminEventsService } from './services/admin-events.service';
 import { AdminOperationsService, ExportType } from './services/admin-operations.service';
 import { AdminRegistrationService } from './services/admin-registration.service';
-import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { AdminTeamsService } from './services/admin-teams.service';
 import { ContentGenerationService } from './services/content-generation.service';
 import { Argon2LimiterService } from '../auth/argon2-limiter.service';
@@ -86,7 +86,8 @@ export class AdminController {
     this.eventLoopDelay.enable();
   }
 
-  private readonly eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
+  private readonly eventLoopDelay = monitorEventLoopDelay({ resolution: 10 });
+  private lastElu = performance.eventLoopUtilization();
 
   // ==================== RUNTIME METRICS ====================
 
@@ -96,6 +97,8 @@ export class AdminController {
   getRuntimeMetrics() {
     const mem = process.memoryUsage();
     const cpu = process.cpuUsage();
+    const elu = performance.eventLoopUtilization(this.lastElu);
+    this.lastElu = performance.eventLoopUtilization();
     return {
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.round(process.uptime()),
@@ -110,7 +113,9 @@ export class AdminController {
         user: cpu.user,
         system: cpu.system,
       },
+      eventLoopUtilization: Number(elu.utilization.toFixed(4)),
       eventLoopDelayMs: {
+        resolutionMs: 10,
         p50: Number((this.eventLoopDelay.percentile(50) / 1e6).toFixed(2)),
         p95: Number((this.eventLoopDelay.percentile(95) / 1e6).toFixed(2)),
         max: Number((this.eventLoopDelay.max / 1e6).toFixed(2)),

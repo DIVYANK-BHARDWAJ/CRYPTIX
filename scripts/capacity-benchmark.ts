@@ -697,6 +697,12 @@ async function main() {
       let readErr = 0;
       let subOk = 0;
       let subErr = 0;
+      const errBreakdown: Record<string, number> = {};
+      const errSamples: string[] = [];
+      const recordErr = (kind: string, detail: string) => {
+        errBreakdown[kind] = (errBreakdown[kind] ?? 0) + 1;
+        if (errSamples.length < 10) errSamples.push(`${new Date().toISOString()} ${kind}: ${detail}`);
+      };
       const perMinute: Array<{ minute: number; reads: number; readP95: number; err: number }> = [];
       const endAt = Date.now() + minsArg * 60_000;
       let currentMinute = 0;
@@ -734,13 +740,19 @@ async function main() {
               readLat.push(ms);
               minLat.push(ms);
               if (r.status === 200) readOk++;
-              else { readErr++; minErr++; }
-            } catch {
+              else {
+                readErr++;
+                minErr++;
+                recordErr(`http_${r.status}`, ep);
+              }
+            } catch (e) {
               const ms = performance.now() - t0;
               readLat.push(ms);
               minLat.push(ms);
               readErr++;
               minErr++;
+              const msg = e instanceof Error ? `${e.name}:${e.message}` : String(e);
+              recordErr(msg.includes('ENOTFOUND') ? 'dns_enotfound' : msg.includes('Timeout') ? 'timeout' : 'fetch_ex', msg);
             }
           }
 
@@ -756,13 +768,19 @@ async function main() {
               readLat.push(ms);
               minLat.push(ms);
               if (r.status === 200) readOk++;
-              else { readErr++; minErr++; }
-            } catch {
+              else {
+                readErr++;
+                minErr++;
+                recordErr(`http_${r.status}`, '/clues/state');
+              }
+            } catch (e) {
               const ms = performance.now() - t0;
               readLat.push(ms);
               minLat.push(ms);
               readErr++;
               minErr++;
+              const msg = e instanceof Error ? `${e.name}:${e.message}` : String(e);
+              recordErr(msg.includes('ENOTFOUND') ? 'dns_enotfound' : msg.includes('Timeout') ? 'timeout' : 'fetch_ex', msg);
             }
 
             if (tick === 2) {
@@ -823,6 +841,8 @@ async function main() {
             readErr,
             subOk,
             subErr,
+            errBreakdown,
+            errSamples,
             integrityErrors,
             read: stats(readLat),
             sub: stats(subLat),

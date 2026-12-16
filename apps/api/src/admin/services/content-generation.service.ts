@@ -193,8 +193,17 @@ export class ContentGenerationService {
       void this.generateVariantsForEvent(eventId, adminId, {
         regenerate: options?.regenerate,
         concurrency: options?.concurrency ?? 2,
-      }).catch((err) => {
+        existingJobId: job.id,
+      }).catch(async (err) => {
         this.logger.error(`Async generation job ${job.id} failed`, err);
+        await this.prisma.contentGenerationJob.updateMany({
+          where: { id: job.id, status: { in: [ContentGenerationJobStatus.PENDING, ContentGenerationJobStatus.RUNNING] } },
+          data: {
+            status: ContentGenerationJobStatus.FAILED,
+            errorSummary: err instanceof Error ? err.message.slice(0, 500) : 'Async generation failed',
+            completedAt: new Date(),
+          },
+        });
       });
     });
 
@@ -204,7 +213,7 @@ export class ContentGenerationService {
   async generateVariantsForEvent(
     eventId: string,
     adminId?: string,
-    options?: { regenerate?: boolean; concurrency?: number },
+    options?: { regenerate?: boolean; concurrency?: number; existingJobId?: string },
   ): Promise<ContentGenerationJobDto> {
     const event = await this.ensureEventEditable(eventId);
     const clues = await this.prisma.clue.findMany({
@@ -249,15 +258,24 @@ export class ContentGenerationService {
       targetTeams = teams.filter((t) => !completeTeams.has(t.id));
     }
 
-    const job = await this.prisma.contentGenerationJob.create({
-      data: {
-        eventId: event.id,
-        contentVersion: event.contentVersion,
-        status: ContentGenerationJobStatus.RUNNING,
-        totalTeams: targetTeams.length,
-        startedAt: new Date(),
-      },
-    });
+    const job = options?.existingJobId
+      ? await this.prisma.contentGenerationJob.update({
+          where: { id: options.existingJobId },
+          data: {
+            status: ContentGenerationJobStatus.RUNNING,
+            totalTeams: targetTeams.length,
+            startedAt: new Date(),
+          },
+        })
+      : await this.prisma.contentGenerationJob.create({
+          data: {
+            eventId: event.id,
+            contentVersion: event.contentVersion,
+            status: ContentGenerationJobStatus.RUNNING,
+            totalTeams: targetTeams.length,
+            startedAt: new Date(),
+          },
+        });
 
     if (targetTeams.length === 0) {
       const completed = await this.prisma.contentGenerationJob.update({

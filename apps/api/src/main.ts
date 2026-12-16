@@ -64,6 +64,13 @@ async function bootstrap(): Promise<void> {
   }
 
   await app.listen(port, host);
+  const httpServer = app.getHttpServer() as {
+    keepAliveTimeout?: number;
+    headersTimeout?: number;
+  };
+  // Exceed typical reverse-proxy idle keep-alive (60s) to prevent 502/ECONNRESET socket races.
+  httpServer.keepAliveTimeout = 65_000;
+  httpServer.headersTimeout = 66_000;
   logger.log(`CRYPTIX API listening on http://${host}:${port}/api/v1 (${nodeEnv})`);
 }
 
