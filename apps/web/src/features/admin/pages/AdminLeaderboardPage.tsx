@@ -70,10 +70,10 @@ export function AdminLeaderboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#253142] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#30343B] pb-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-[#E2E8F0]">Official Leaderboard</h1>
+            <h1 className="text-2xl font-bold text-[#F4F1E8]">Official Leaderboard</h1>
             <Badge
               variant={
                 data.resultState === 'PUBLISHED'
@@ -86,7 +86,7 @@ export function AdminLeaderboardPage() {
               {data.resultState}
             </Badge>
           </div>
-          <p className="mt-1 font-mono text-xs text-[#94A3B8]">
+          <p className="mt-1 font-mono text-xs text-[#A5A5A5]">
             {data.rankingPolicy} · Last refreshed:{' '}
             {dataUpdatedAt ? formatIstTimestamp(new Date(dataUpdatedAt).toISOString()) : '—'}
           </p>
@@ -100,46 +100,46 @@ export function AdminLeaderboardPage() {
       </div>
 
       {isError && (
-        <div className="flex items-center gap-2 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-2.5 text-xs text-[#F59E0B]">
+        <div className="flex items-center gap-2 rounded border border-[#F0A93B]/40 bg-[#F0A93B]/10 px-4 py-2.5 text-xs text-[#F0A93B]">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>Leaderboard polling failed; showing last verified snapshot.</span>
         </div>
       )}
 
       {actionError && (
-        <div className="rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-xs text-[#EF4444]">
+        <div className="rounded border border-[#E05252]/40 bg-[#E05252]/10 px-4 py-2.5 text-xs text-[#E05252]">
           {actionError instanceof ApiClientError ? actionError.message : 'Action failed'}
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader className="pb-1">
             <CardDescription className="font-mono text-xs uppercase">Registered</CardDescription>
             <CardTitle className="font-mono text-xl">{data.totalRegisteredTeams}</CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader className="pb-1">
             <CardDescription className="font-mono text-xs uppercase">Participating</CardDescription>
             <CardTitle className="font-mono text-xl">{data.participatingTeamCount}</CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader className="pb-1">
             <CardDescription className="font-mono text-xs uppercase">Completed</CardDescription>
             <CardTitle className="font-mono text-xl">{data.completedTeamCount}</CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader className="pb-1">
             <CardDescription className="font-mono text-xs uppercase">Qualifiers Cutoff</CardDescription>
-            <CardTitle className="font-mono text-xl text-[#22D3EE]">
+            <CardTitle className="font-mono text-xl text-[#E5B94E]">
               Top {data.qualificationCount}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader className="pb-1">
             <CardDescription className="font-mono text-xs uppercase">Max Score</CardDescription>
             <CardTitle className="font-mono text-xl">{data.maximumPossibleScore}</CardTitle>
@@ -147,7 +147,7 @@ export function AdminLeaderboardPage() {
         </Card>
       </div>
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader>
           <CardTitle className="text-base">Result Controls &amp; Official Exports</CardTitle>
           <CardDescription>
@@ -210,8 +210,8 @@ export function AdminLeaderboardPage() {
             <div
               className={
                 integrityMutation.data.valid
-                  ? 'flex items-center gap-2 rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-3 py-2 text-xs text-[#22C55E]'
-                  : 'rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#EF4444]'
+                  ? 'flex items-center gap-2 rounded border border-[#39C98A]/40 bg-[#39C98A]/10 px-3 py-2 text-xs text-[#39C98A]'
+                  : 'rounded border border-[#E05252]/40 bg-[#E05252]/10 px-3 py-2 text-xs text-[#E05252]'
               }
             >
               <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -224,8 +224,8 @@ export function AdminLeaderboardPage() {
           )}
 
           {confirmPublish && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#F59E0B]/40 bg-[#080C14] p-3 text-xs">
-              <span className="text-[#E2E8F0]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#F0A93B]/40 bg-[#080808] p-3 text-xs">
+              <span className="text-[#F4F1E8]">
                 Confirm publishing official results to authenticated participants? Published results are immutable.
               </span>
               <div className="flex gap-2">
@@ -248,11 +248,11 @@ export function AdminLeaderboardPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#94A3B8]" />
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#A5A5A5]" />
               <input
                 type="text"
                 placeholder="Search team..."
@@ -261,7 +261,7 @@ export function AdminLeaderboardPage() {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="rounded border border-[#253142] bg-[#080C14] pl-8 pr-3 py-1.5 text-xs text-[#E2E8F0]"
+                className="rounded border border-[#30343B] bg-[#080808] pl-8 pr-3 py-1.5 text-xs text-[#F4F1E8]"
               />
             </div>
 
@@ -271,7 +271,7 @@ export function AdminLeaderboardPage() {
                 setQualificationStatus(e.target.value);
                 setPage(1);
               }}
-              className="rounded border border-[#253142] bg-[#080C14] px-2.5 py-1.5 font-mono text-xs text-[#E2E8F0]"
+              className="rounded border border-[#30343B] bg-[#080808] px-2.5 py-1.5 font-mono text-xs text-[#F4F1E8]"
             >
               <option value="">All Qualification</option>
               <option value="PROJECTED_QUALIFIED">PROJECTED_QUALIFIED</option>
@@ -288,7 +288,7 @@ export function AdminLeaderboardPage() {
                 setTeamStatus(e.target.value);
                 setPage(1);
               }}
-              className="rounded border border-[#253142] bg-[#080C14] px-2.5 py-1.5 font-mono text-xs text-[#E2E8F0]"
+              className="rounded border border-[#30343B] bg-[#080808] px-2.5 py-1.5 font-mono text-xs text-[#F4F1E8]"
             >
               <option value="">All Statuses</option>
               <option value="REGISTERED">REGISTERED</option>
@@ -298,14 +298,14 @@ export function AdminLeaderboardPage() {
               <option value="DISQUALIFIED">DISQUALIFIED</option>
             </select>
           </div>
-          <span className="font-mono text-xs text-[#94A3B8]">
+          <span className="font-mono text-xs text-[#A5A5A5]">
             {data.entries.total} matching teams
           </span>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#253142] font-mono uppercase text-[#94A3B8]">
+              <thead className="border-b border-[#30343B] font-mono uppercase text-[#A5A5A5]">
                 <tr>
                   <th className="py-2 pr-3">Rank</th>
                   <th className="py-2 pr-3">Team</th>
@@ -318,7 +318,7 @@ export function AdminLeaderboardPage() {
                   <th className="py-2">Qualification</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#253142]/60">
+              <tbody className="divide-y divide-[#30343B]/60">
                 {data.entries.items.map((e) => {
                   const isCutoff = e.rank !== null && e.rank === data.qualificationCount;
                   return (
@@ -326,33 +326,43 @@ export function AdminLeaderboardPage() {
                       key={e.teamId}
                       className={
                         isCutoff
-                          ? 'border-b-2 border-[#22D3EE] hover:bg-[#0D1420]'
-                          : 'hover:bg-[#0D1420]'
+                          ? 'border-b-2 border-[#E5B94E] hover:bg-[#111111]'
+                          : 'hover:bg-[#111111]'
                       }
                     >
-                      <td className="py-2.5 pr-3 font-mono font-bold text-[#22D3EE]">
-                        {e.rank ?? '—'}
+                      <td
+                        className={
+                          e.rank === 1
+                            ? 'py-2.5 pr-3 font-mono font-bold text-[#E5B94E]'
+                            : e.rank === 2
+                              ? 'py-2.5 pr-3 font-mono font-bold text-[#A5A5A5]'
+                              : e.rank === 3
+                                ? 'py-2.5 pr-3 font-mono font-bold text-[#8C692D]'
+                                : 'py-2.5 pr-3 font-mono font-semibold text-[#F4F1E8]'
+                        }
+                      >
+                        {e.rank !== null ? `#${e.rank}` : '—'}
                       </td>
                       <td className="py-2.5 pr-3">
                         <Link
                           to={`/admin/events/${eventId}/teams/${e.teamId}`}
-                          className="font-medium text-[#E2E8F0] hover:text-[#22D3EE]"
+                          className="font-medium text-[#F4F1E8] hover:text-[#E5B94E]"
                         >
                           {e.teamName}
                         </Link>
-                        <div className="font-mono text-[11px] text-[#94A3B8]">{e.teamCode}</div>
+                        <div className="font-mono text-[11px] text-[#A5A5A5]">{e.teamCode}</div>
                       </td>
-                      <td className="py-2.5 pr-3 font-mono font-semibold text-[#E2E8F0]">
+                      <td className="py-2.5 pr-3 font-mono font-semibold text-[#F4F1E8]">
                         {e.totalScore} / {e.maximumPossibleScore}
                       </td>
                       <td className="py-2.5 pr-3 font-mono">{e.solvedCount}</td>
                       <td className="py-2.5 pr-3 font-mono">{e.currentClueOrder}</td>
-                      <td className="py-2.5 pr-3 font-mono text-[#94A3B8]">
+                      <td className="py-2.5 pr-3 font-mono text-[#A5A5A5]">
                         {e.lastCorrectSolveElapsedMs !== null
                           ? formatElapsedMs(e.lastCorrectSolveElapsedMs)
                           : '—'}
                       </td>
-                      <td className="py-2.5 pr-3 font-mono text-[#94A3B8]">
+                      <td className="py-2.5 pr-3 font-mono text-[#A5A5A5]">
                         {e.correctAttempts}/{e.totalAttempts}
                       </td>
                       <td className="py-2.5 pr-3">

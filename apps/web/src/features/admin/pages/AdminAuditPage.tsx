@@ -20,13 +20,13 @@ export function AdminAuditPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#E2E8F0]">Audit Logs</h1>
-        <p className="text-sm text-[#94A3B8]">
+        <h1 className="text-2xl font-bold text-[#F4F1E8]">Audit Logs</h1>
+        <p className="text-sm text-[#A5A5A5]">
           Immutable record of administrative and system actions.
         </p>
       </div>
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle className="text-base">Audit Trail ({data?.total ?? 0})</CardTitle>
           <input
@@ -37,41 +37,41 @@ export function AdminAuditPage() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            className="rounded border border-[#253142] bg-[#080C14] px-3 py-1.5 text-xs text-[#E2E8F0]"
+            className="rounded border border-[#30343B] bg-[#080808] px-3 py-1.5 text-xs text-[#F4F1E8]"
           />
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <LoadingState label="Loading audit trail..." />
           ) : !data?.items.length ? (
-            <p className="py-8 text-center text-sm text-[#94A3B8]">No audit records found.</p>
+            <p className="py-8 text-center text-sm text-[#A5A5A5]">No audit records found.</p>
           ) : (
             <div className="space-y-3">
               {data.items.map((log) => (
                 <div
                   key={log.id}
-                  className="flex flex-wrap items-start justify-between gap-3 rounded border border-[#253142] bg-[#080C14] px-4 py-3 text-xs"
+                  className="flex flex-wrap items-start justify-between gap-3 rounded border border-[#30343B] bg-[#080808] px-4 py-3 text-xs"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={log.actorType === 'SYSTEM' ? 'warning' : 'default'}>
                         {log.actorType === 'SYSTEM' ? 'SYSTEM' : log.adminUsername ?? 'ADMIN'}
                       </Badge>
-                      <span className="font-mono font-semibold text-[#E2E8F0]">{log.action}</span>
-                      <span className="font-mono text-[#94A3B8]">
+                      <span className="font-mono font-semibold text-[#F4F1E8]">{log.action}</span>
+                      <span className="font-mono text-[#A5A5A5]">
                         {log.targetType}
                         {log.targetId ? `:${log.targetId.slice(0, 8)}` : ''}
                       </span>
                     </div>
-                    {log.reason && <p className="text-[#94A3B8]">Reason: {log.reason}</p>}
+                    {log.reason && <p className="text-[#A5A5A5]">Reason: {log.reason}</p>}
                   </div>
-                  <span className="font-mono text-[11px] text-[#94A3B8]">
+                  <span className="font-mono text-[11px] text-[#A5A5A5]">
                     {formatIstTimestamp(log.occurredAt)}
                   </span>
                 </div>
               ))}
 
-              <div className="flex items-center justify-between pt-2 text-xs text-[#94A3B8]">
+              <div className="flex items-center justify-between pt-2 text-xs text-[#A5A5A5]">
                 <span>Page {data.page}</span>
                 <div className="flex gap-2">
                   <Button

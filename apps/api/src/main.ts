@@ -23,6 +23,7 @@ async function bootstrap(): Promise<void> {
   const host = configService.get('API_HOST', { infer: true });
   const frontendUrl = configService.get('FRONTEND_URL', { infer: true });
 
+  app.set('trust proxy', 1);
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
 
@@ -36,6 +37,7 @@ async function bootstrap(): Promise<void> {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-ID', 'X-CSRF-Token'],
+    exposedHeaders: ['X-CSRF-Token'],
   });
 
   app.useGlobalPipes(

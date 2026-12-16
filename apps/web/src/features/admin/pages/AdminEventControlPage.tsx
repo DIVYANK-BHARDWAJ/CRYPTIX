@@ -39,13 +39,13 @@ export function AdminEventControlPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#253142] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#30343B] pb-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-[#E2E8F0]">Event Control</h1>
+            <h1 className="text-2xl font-bold text-[#F4F1E8]">Event Control</h1>
             <Badge variant={event.status === 'LIVE' ? 'success' : 'blue'}>{event.status}</Badge>
           </div>
-          <p className="mt-1 font-mono text-xs text-[#94A3B8]">
+          <p className="mt-1 font-mono text-xs text-[#A5A5A5]">
             Started: {formatIstTimestamp(event.startedAt)} · Effective Deadline: {formatIstTimestamp(event.endsAt)}
           </p>
         </div>
@@ -57,14 +57,14 @@ export function AdminEventControlPage() {
       </div>
 
       {lifecycleMutation.isError && (
-        <div className="rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-3 text-xs text-[#EF4444]">
+        <div className="rounded border border-[#E05252]/40 bg-[#E05252]/10 px-4 py-3 text-xs text-[#E05252]">
           {lifecycleMutation.error instanceof ApiClientError
             ? `${lifecycleMutation.error.errorCode}: ${lifecycleMutation.error.message}`
             : 'Operation failed'}
         </div>
       )}
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader>
           <CardTitle className="text-base">Lifecycle Controls</CardTitle>
           <CardDescription>
@@ -170,13 +170,13 @@ export function AdminEventControlPage() {
           </div>
 
           {confirmAction && (
-            <div className="space-y-3 rounded-lg border border-[#F59E0B]/40 bg-[#080C14] p-4">
-              <p className="text-sm font-medium text-[#E2E8F0]">
-                Confirm action: <span className="font-mono uppercase text-[#22D3EE]">{confirmAction}</span>
+            <div className="space-y-3 rounded-lg border border-[#F0A93B]/40 bg-[#080808] p-4">
+              <p className="text-sm font-medium text-[#F4F1E8]">
+                Confirm action: <span className="font-mono uppercase text-[#E5B94E]">{confirmAction}</span>
               </p>
               {(confirmAction === 'pause' || confirmAction === 'end' || confirmAction === 'cancel') && (
                 <div>
-                  <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                  <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                     Mandatory Reason (min 3 chars)
                   </label>
                   <input
@@ -185,7 +185,7 @@ export function AdminEventControlPage() {
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Operational reason for audit log..."
-                    className="w-full rounded border border-[#253142] bg-[#111B2A] px-3 py-2 text-sm text-[#E2E8F0]"
+                    className="w-full rounded border border-[#30343B] bg-[#111111] px-3 py-2 text-sm text-[#F4F1E8]"
                   />
                 </div>
               )}
@@ -216,7 +216,7 @@ export function AdminEventControlPage() {
         </CardContent>
       </Card>
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle className="text-base">Competition Readiness Checklist</CardTitle>
@@ -233,18 +233,18 @@ export function AdminEventControlPage() {
           {readiness.checks.map((item) => (
             <div
               key={item.code}
-              className="flex items-center justify-between gap-3 rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-xs"
+              className="flex items-center justify-between gap-3 rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-xs"
             >
               <div className="flex items-center gap-2.5">
                 {item.status === 'PASS' ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C55E]" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#39C98A]" />
                 ) : item.status === 'WARN' ? (
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#F59E0B]" />
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-[#F0A93B]" />
                 ) : (
-                  <XCircle className="h-4 w-4 shrink-0 text-[#EF4444]" />
+                  <XCircle className="h-4 w-4 shrink-0 text-[#E05252]" />
                 )}
-                <span className="font-mono text-[#94A3B8]">{item.code}</span>
-                <span className="text-[#E2E8F0]">{item.message}</span>
+                <span className="font-mono text-[#A5A5A5]">{item.code}</span>
+                <span className="text-[#F4F1E8]">{item.message}</span>
               </div>
               <Badge
                 variant={

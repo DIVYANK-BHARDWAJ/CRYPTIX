@@ -4,6 +4,7 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || '/api/v1';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const memoryCsrfTokens: Record<string, string> = {};
 
 export function getCookieValue(name: string): string | undefined {
   if (typeof document === 'undefined') return undefined;
@@ -53,11 +54,12 @@ export async function apiRequest<T>(
     ...((options.headers as Record<string, string> | undefined) ?? {}),
   };
 
+  const isAdminRoute =
+    normalizedPath.startsWith('/admin') || normalizedPath.startsWith('/auth/admin');
+  const csrfCookieName = isAdminRoute ? 'cryptix_admin_csrf' : 'cryptix_team_csrf';
+
   if (STATE_CHANGING_METHODS.has(method)) {
-    const isAdminRoute =
-      normalizedPath.startsWith('/admin') || normalizedPath.startsWith('/auth/admin');
-    const csrfCookieName = isAdminRoute ? 'cryptix_admin_csrf' : 'cryptix_team_csrf';
-    const csrfToken = getCookieValue(csrfCookieName);
+    const csrfToken = getCookieValue(csrfCookieName) || memoryCsrfTokens[csrfCookieName];
     if (csrfToken) {
       headers['X-CSRF-Token'] = csrfToken;
     }
@@ -69,6 +71,18 @@ export async function apiRequest<T>(
     credentials: 'include',
     headers,
   });
+
+  const responseCsrf = response.headers.get('X-CSRF-Token');
+  if (responseCsrf) {
+    memoryCsrfTokens[csrfCookieName] = responseCsrf;
+  }
+  if (
+    response.status === 401 ||
+    normalizedPath === '/auth/team/logout' ||
+    normalizedPath === '/auth/admin/logout'
+  ) {
+    delete memoryCsrfTokens[csrfCookieName];
+  }
 
   if (!response.ok) {
     let errorBody: Partial<ApiErrorResponse> = {};

@@ -201,7 +201,7 @@ test('CRYPTIX V4 Complete Browser Rehearsal (Admin + 10-Case Participant + MinIO
   }
   await teamPage.getByRole('button', { name: /Submit Investigation/i }).click();
   await expect(
-    teamPage.getByText('Investigation could not be verified. Review your evidence and try again.'),
+    teamPage.getByText('Findings could not be verified. Review the evidence archive and try again.'),
   ).toBeVisible({ timeout: 10_000 });
   await teamPage.screenshot({ path: path.join(SCREENSHOT_DIR, '05-incorrect-structured.png') });
 

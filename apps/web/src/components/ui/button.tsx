@@ -3,23 +3,25 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/60 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B94E]/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080808] disabled:pointer-events-none disabled:opacity-45',
   {
     variants: {
       variant: {
         default:
-          'bg-cyan-500 text-slate-950 hover:bg-cyan-400 shadow-sm shadow-cyan-500/20',
+          'bg-[#E5B94E] text-[#080808] font-semibold hover:bg-[#F5D78E] active:bg-[#C99A32] shadow-sm shadow-[#E5B94E]/15',
         secondary:
-          'bg-[#171c26] text-slate-100 border border-[#232a38] hover:border-cyan-500/40 hover:bg-[#1d2430]',
+          'bg-[#111111] text-[#F4F1E8] border border-[#40351F] hover:border-[#E5B94E]/70 hover:bg-[#1B1B1B]',
         outline:
-          'border border-[#232a38] bg-transparent text-slate-200 hover:bg-[#171c26] hover:text-cyan-300',
-        ghost: 'text-slate-300 hover:bg-[#171c26] hover:text-slate-100',
-        destructive: 'bg-red-600/90 text-white hover:bg-red-500',
+          'border border-[#30343B] bg-transparent text-[#F4F1E8] hover:border-[#E5B94E]/50 hover:bg-[#1B1B1B] hover:text-[#F5D78E]',
+        ghost:
+          'text-[#A5A5A5] hover:bg-[#1B1B1B] hover:text-[#F4F1E8]',
+        destructive:
+          'border border-[#E05252]/50 bg-[#E05252]/15 text-[#E05252] hover:bg-[#E05252] hover:text-[#080808]',
       },
       size: {
         default: 'h-10 px-4 py-2',
         sm: 'h-8 px-3 text-xs',
-        lg: 'h-11 px-6 text-base',
+        lg: 'h-11 px-6 text-sm font-semibold',
       },
     },
     defaultVariants: {

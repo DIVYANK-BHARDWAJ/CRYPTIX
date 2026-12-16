@@ -110,10 +110,10 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#E2E8F0]">
+          <h1 className="text-2xl font-bold text-[#F4F1E8]">
             {mode === 'create' ? 'New Challenge' : `Challenge #${order}: ${title}`}
           </h1>
-          <p className="text-sm text-[#94A3B8]">
+          <p className="text-sm text-[#A5A5A5]">
             {isLocked
               ? 'Read-only: competitive configuration is locked after event start.'
               : 'Configure participant question, accepted answer digests, and organizer notes.'}
@@ -135,13 +135,13 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
       </div>
 
       {showPreview && (
-        <Card className="border-[#22D3EE]/40 bg-[#080C14]">
+        <Card className="border-[#E5B94E]/40 bg-[#080808]">
           <CardHeader>
             <Badge variant="default" className="w-fit">
               PARTICIPANT VIEW PREVIEW (NO ANSWERS SHOWN)
             </Badge>
             <CardTitle className="mt-2">{title || 'Untitled Challenge'}</CardTitle>
-            <CardDescription className="whitespace-pre-wrap pt-2 text-[#E2E8F0]">
+            <CardDescription className="whitespace-pre-wrap pt-2 text-[#F4F1E8]">
               {questionText || 'Question text preview...'}
             </CardDescription>
           </CardHeader>
@@ -150,14 +150,14 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-2">
-          <Card className="border-[#253142] bg-[#111B2A]">
+          <Card className="border-[#30343B] bg-[#111111]">
             <CardHeader>
               <CardTitle className="text-base">Participant-Visible Content</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                  <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                     Order
                   </label>
                   <input
@@ -167,18 +167,18 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                     disabled={mode === 'edit' || isLocked}
                     value={order}
                     onChange={(e) => setOrder(Number(e.target.value))}
-                    className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0] disabled:opacity-50"
+                    className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8] disabled:opacity-50"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                  <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                     Difficulty
                   </label>
                   <select
                     disabled={isLocked}
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as ClueDifficulty)}
-                    className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0] disabled:opacity-50"
+                    className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8] disabled:opacity-50"
                   >
                     <option value="EASY">EASY</option>
                     <option value="MEDIUM">MEDIUM</option>
@@ -187,7 +187,7 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                  <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                     Points
                   </label>
                   <input
@@ -197,13 +197,13 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                     disabled={isLocked}
                     value={points}
                     onChange={(e) => setPoints(Number(e.target.value))}
-                    className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0] disabled:opacity-50"
+                    className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8] disabled:opacity-50"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                   Title
                 </label>
                 <input
@@ -212,12 +212,12 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                   disabled={isLocked}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0] disabled:opacity-50"
+                  className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8] disabled:opacity-50"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                   Question / Investigation Objective
                 </label>
                 <textarea
@@ -226,12 +226,12 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                   disabled={isLocked}
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
-                  className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0] disabled:opacity-50"
+                  className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8] disabled:opacity-50"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                   Private Organizer Notes (Never shown to participants)
                 </label>
                 <textarea
@@ -239,17 +239,17 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                   disabled={isLocked}
                   value={organizerNotes}
                   onChange={(e) => setOrganizerNotes(e.target.value)}
-                  className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0] disabled:opacity-50"
+                  className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8] disabled:opacity-50"
                 />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-[#253142] bg-[#111B2A]">
+          <Card className="border-[#30343B] bg-[#111111]">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Lock className="h-4 w-4 text-[#22D3EE]" />
+                  <Lock className="h-4 w-4 text-[#E5B94E]" />
                   Accepted Answers (HMAC-SHA256)
                 </CardTitle>
                 {clue && (
@@ -267,7 +267,7 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
             </CardHeader>
             <CardContent className="space-y-4">
               {mode === 'edit' && !isLocked && (
-                <label className="flex items-center gap-2 text-xs text-[#E2E8F0]">
+                <label className="flex items-center gap-2 text-xs text-[#F4F1E8]">
                   <input
                     type="checkbox"
                     checked={replaceAnswers}
@@ -280,13 +280,13 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
               {replaceAnswers && !isLocked && (
                 <>
                   <div>
-                    <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                    <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                       Normalization Policy
                     </label>
                     <select
                       value={normMode}
                       onChange={(e) => setNormMode(e.target.value as AnswerNormalizationMode)}
-                      className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0]"
+                      className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8]"
                     >
                       <option value="TRIM_CASE_INSENSITIVE">TRIM_CASE_INSENSITIVE</option>
                       <option value="CASE_INSENSITIVE">CASE_INSENSITIVE</option>
@@ -296,7 +296,7 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                   </div>
 
                   <div>
-                    <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                    <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                       Accepted Answers (one per line)
                     </label>
                     <textarea
@@ -305,14 +305,14 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                       value={answersText}
                       onChange={(e) => setAnswersText(e.target.value)}
                       placeholder={'primary-answer\nalternative-variant'}
-                      className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0]"
+                      className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8]"
                     />
                   </div>
                 </>
               )}
 
               {activeError && (
-                <div className="rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#EF4444]">
+                <div className="rounded border border-[#E05252]/40 bg-[#E05252]/10 px-3 py-2 text-xs text-[#E05252]">
                   {activeError instanceof ApiClientError
                     ? activeError.message
                     : 'Failed to save challenge'}
@@ -334,10 +334,10 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
 
         <div className="space-y-6">
           {mode === 'edit' && (
-            <Card className="border-[#253142] bg-[#111B2A]">
+            <Card className="border-[#30343B] bg-[#111111]">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <FlaskConical className="h-4 w-4 text-[#3B82F6]" />
+                  <FlaskConical className="h-4 w-4 text-[#6D9EEB]" />
                   Answer Validation Tester
                 </CardTitle>
                 <CardDescription>
@@ -351,7 +351,7 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                   value={candidateAnswer}
                   onChange={(e) => setCandidateAnswer(e.target.value)}
                   placeholder="Enter candidate answer..."
-                  className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0] disabled:opacity-50"
+                  className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8] disabled:opacity-50"
                 />
                 <Button
                   variant="secondary"
@@ -365,8 +365,8 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
                   <div
                     className={
                       testAnswerMutation.data.accepted
-                        ? 'rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-3 py-2 font-mono text-xs text-[#22C55E]'
-                        : 'rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 font-mono text-xs text-[#EF4444]'
+                        ? 'rounded border border-[#39C98A]/40 bg-[#39C98A]/10 px-3 py-2 font-mono text-xs text-[#39C98A]'
+                        : 'rounded border border-[#E05252]/40 bg-[#E05252]/10 px-3 py-2 font-mono text-xs text-[#E05252]'
                     }
                   >
                     {testAnswerMutation.data.accepted ? 'ACCEPTED' : 'REJECTED'} (
@@ -377,7 +377,7 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
             </Card>
           )}
 
-          <Card className="border-[#253142] bg-[#111B2A]">
+          <Card className="border-[#30343B] bg-[#111111]">
             <CardHeader>
               <CardTitle className="text-base">Evidence Resources</CardTitle>
               <CardDescription>
@@ -386,15 +386,15 @@ export function AdminClueEditorPage({ mode }: { mode: 'create' | 'edit' }) {
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               {!clue?.resources.length ? (
-                <p className="text-[#94A3B8]">No evidence files attached yet.</p>
+                <p className="text-[#A5A5A5]">No evidence files attached yet.</p>
               ) : (
                 clue.resources.map((r) => (
                   <div
                     key={r.id}
-                    className="flex items-center justify-between rounded border border-[#253142] bg-[#080C14] px-3 py-2"
+                    className="flex items-center justify-between rounded border border-[#30343B] bg-[#080808] px-3 py-2"
                   >
-                    <span className="text-[#E2E8F0]">{r.displayName}</span>
-                    <span className="font-mono text-[#94A3B8]">
+                    <span className="text-[#F4F1E8]">{r.displayName}</span>
+                    <span className="font-mono text-[#A5A5A5]">
                       {Math.ceil(r.fileSizeBytes / 1024)} KB
                     </span>
                   </div>

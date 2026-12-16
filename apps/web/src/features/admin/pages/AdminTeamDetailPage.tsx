@@ -69,16 +69,16 @@ export function AdminTeamDetailPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#253142] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#30343B] pb-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-[#E2E8F0]">{team.teamName}</h1>
+            <h1 className="text-2xl font-bold text-[#F4F1E8]">{team.teamName}</h1>
             <Badge variant="default">{team.teamCode}</Badge>
             <Badge variant={team.status === 'DISQUALIFIED' ? 'danger' : 'blue'}>
               {team.status}
             </Badge>
           </div>
-          <p className="mt-1 font-mono text-xs text-[#94A3B8]">
+          <p className="mt-1 font-mono text-xs text-[#A5A5A5]">
             Score: {team.score} · Clue Order: {team.currentClueOrder} · Started:{' '}
             {formatIstTimestamp(team.startedAt)}
           </p>
@@ -90,15 +90,15 @@ export function AdminTeamDetailPage() {
       </div>
 
       {newCredential && (
-        <div className="rounded-lg border border-[#22C55E]/40 bg-[#22C55E]/10 p-4 text-xs">
-          <p className="font-semibold text-[#22C55E]">
+        <div className="rounded-lg border border-[#39C98A]/40 bg-[#39C98A]/10 p-4 text-xs">
+          <p className="font-semibold text-[#39C98A]">
             Credential reset complete. Previous sessions revoked. Copy new credential now:
           </p>
-          <p className="mt-1 font-mono text-sm text-[#22D3EE]">{newCredential}</p>
+          <p className="mt-1 font-mono text-sm text-[#E5B94E]">{newCredential}</p>
         </div>
       )}
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader>
           <CardTitle className="text-base">Operational Actions</CardTitle>
           <CardDescription>
@@ -133,8 +133,8 @@ export function AdminTeamDetailPage() {
           </div>
 
           {pendingAction && (
-            <div className="space-y-3 rounded border border-[#F59E0B]/40 bg-[#080C14] p-4">
-              <p className="font-mono text-xs uppercase text-[#22D3EE]">
+            <div className="space-y-3 rounded border border-[#F0A93B]/40 bg-[#080808] p-4">
+              <p className="font-mono text-xs uppercase text-[#E5B94E]">
                 Confirm {pendingAction}
               </p>
               <input
@@ -142,10 +142,10 @@ export function AdminTeamDetailPage() {
                 placeholder="Mandatory audit reason..."
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full rounded border border-[#253142] bg-[#111B2A] px-3 py-2 text-sm text-[#E2E8F0]"
+                className="w-full rounded border border-[#30343B] bg-[#111111] px-3 py-2 text-sm text-[#F4F1E8]"
               />
               {actionMutation.isError && (
-                <p className="text-xs text-[#EF4444]">
+                <p className="text-xs text-[#E05252]">
                   {actionMutation.error instanceof ApiClientError
                     ? actionMutation.error.message
                     : 'Action failed'}
@@ -175,23 +175,23 @@ export function AdminTeamDetailPage() {
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader>
             <CardTitle className="text-base">Immutable Solves ({team.solves.length})</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {team.solves.length === 0 ? (
-              <p className="text-xs text-[#94A3B8]">No solves recorded yet.</p>
+              <p className="text-xs text-[#A5A5A5]">No solves recorded yet.</p>
             ) : (
               team.solves.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-xs"
+                  className="flex items-center justify-between rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-xs"
                 >
                   <span>
                     #{s.clue.order} {s.clue.title} (+{s.awardedPoints} pts)
                   </span>
-                  <span className="font-mono text-[#94A3B8]">
+                  <span className="font-mono text-[#A5A5A5]">
                     {formatElapsedMs(s.elapsedMilliseconds)} · {formatIstTimestamp(s.firstCorrectAt)}
                   </span>
                 </div>
@@ -200,7 +200,7 @@ export function AdminTeamDetailPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader>
             <CardTitle className="text-base">
               Submission Timeline ({team.submissions.length})
@@ -208,22 +208,22 @@ export function AdminTeamDetailPage() {
           </CardHeader>
           <CardContent className="space-y-2 max-h-96 overflow-y-auto">
             {team.submissions.length === 0 ? (
-              <p className="text-xs text-[#94A3B8]">No submissions recorded yet.</p>
+              <p className="text-xs text-[#A5A5A5]">No submissions recorded yet.</p>
             ) : (
               team.submissions.map((sub) => (
                 <div
                   key={sub.id}
-                  className="flex items-center justify-between gap-2 rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <span className="font-mono text-[#94A3B8]">#{sub.clue.order}</span>{' '}
-                    <span className="font-mono text-[#E2E8F0]">{sub.submittedAnswer}</span>
+                    <span className="font-mono text-[#A5A5A5]">#{sub.clue.order}</span>{' '}
+                    <span className="font-mono text-[#F4F1E8]">{sub.submittedAnswer}</span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge variant={sub.isCorrect ? 'success' : 'danger'}>
                       {sub.isCorrect ? 'CORRECT' : 'INCORRECT'}
                     </Badge>
-                    <span className="font-mono text-[11px] text-[#94A3B8]">
+                    <span className="font-mono text-[11px] text-[#A5A5A5]">
                       {formatIstTimestamp(sub.submittedAt)}
                     </span>
                   </div>

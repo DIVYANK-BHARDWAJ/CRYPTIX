@@ -21,8 +21,8 @@ export function AdminEventsListPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#E2E8F0]">Competitions</h1>
-          <p className="text-sm text-[#94A3B8]">
+          <h1 className="text-2xl font-bold text-[#F4F1E8]">Competitions</h1>
+          <p className="text-sm text-[#A5A5A5]">
             Create, configure, and inspect historical or upcoming competitions.
           </p>
         </div>
@@ -37,15 +37,15 @@ export function AdminEventsListPage() {
       {isLoading ? (
         <LoadingState label="Loading competitions..." />
       ) : !events?.length ? (
-        <Card className="border-[#253142] bg-[#111B2A]">
-          <CardContent className="py-8 text-center text-sm text-[#94A3B8]">
+        <Card className="border-[#30343B] bg-[#111111]">
+          <CardContent className="py-8 text-center text-sm text-[#A5A5A5]">
             No competitions created yet.
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4">
           {events.map((ev) => (
-            <Card key={ev.id} className="border-[#253142] bg-[#111B2A]">
+            <Card key={ev.id} className="border-[#30343B] bg-[#111111]">
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2.5">
@@ -67,7 +67,7 @@ export function AdminEventsListPage() {
                   <CardDescription className="mt-1">
                     {ev.description || 'No description provided'}
                   </CardDescription>
-                  <div className="mt-2 flex flex-wrap gap-4 font-mono text-xs text-[#94A3B8]">
+                  <div className="mt-2 flex flex-wrap gap-4 font-mono text-xs text-[#A5A5A5]">
                     <span>Duration: {Math.round(ev.durationSeconds / 60)}m</span>
                     <span>Clues: {ev.clueCount ?? 0} / {ev.expectedClueCount}</span>
                     <span>Teams: {ev.teamCount ?? 0}</span>
@@ -155,21 +155,21 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#E2E8F0]">
+        <h1 className="text-2xl font-bold text-[#F4F1E8]">
           {mode === 'create' ? 'Create Competition' : 'Competition Settings'}
         </h1>
-        <p className="text-sm text-[#94A3B8]">
+        <p className="text-sm text-[#A5A5A5]">
           {isLocked
             ? `Configuration is locked because this competition is ${existing?.status}.`
             : 'Configure competition duration, challenge count, and qualification quota.'}
         </p>
       </div>
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+              <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                 Competition Name
               </label>
               <input
@@ -179,12 +179,12 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="CRYPTIX 2026 Elimination Round"
-                className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0] focus:border-[#22D3EE] focus:outline-none disabled:opacity-50"
+                className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8] focus:border-[#E5B94E] focus:outline-none disabled:opacity-50"
               />
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+              <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                 Description
               </label>
               <textarea
@@ -192,12 +192,12 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 disabled={isLocked}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0] focus:border-[#22D3EE] focus:outline-none disabled:opacity-50"
+                className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8] focus:border-[#E5B94E] focus:outline-none disabled:opacity-50"
               />
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+              <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                 Participant Instructions
               </label>
               <textarea
@@ -205,13 +205,13 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
                 disabled={isLocked}
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
-                className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0] focus:border-[#22D3EE] focus:outline-none disabled:opacity-50"
+                className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8] focus:border-[#E5B94E] focus:outline-none disabled:opacity-50"
               />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                   Duration (Minutes)
                 </label>
                 <input
@@ -222,12 +222,12 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   disabled={isLocked}
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                  className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0] disabled:opacity-50"
+                  className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8] disabled:opacity-50"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                   Expected Clues
                 </label>
                 <input
@@ -238,12 +238,12 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   disabled={isLocked}
                   value={expectedClueCount}
                   onChange={(e) => setExpectedClueCount(Number(e.target.value))}
-                  className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0] disabled:opacity-50"
+                  className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8] disabled:opacity-50"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-xs uppercase text-[#94A3B8]">
+                <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                   Qualification Count
                 </label>
                 <input
@@ -254,13 +254,13 @@ export function AdminEventFormPage({ mode }: { mode: 'create' | 'edit' }) {
                   disabled={isLocked}
                   value={qualificationCount}
                   onChange={(e) => setQualificationCount(Number(e.target.value))}
-                  className="w-full rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0] disabled:opacity-50"
+                  className="w-full rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8] disabled:opacity-50"
                 />
               </div>
             </div>
 
             {activeError && (
-              <div className="rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-2 text-xs text-[#EF4444]">
+              <div className="rounded border border-[#E05252]/40 bg-[#E05252]/10 px-3 py-2 text-xs text-[#E05252]">
                 {activeError instanceof ApiClientError
                   ? activeError.message
                   : 'Failed to save competition'}

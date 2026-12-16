@@ -4,7 +4,23 @@ import * as readline from 'node:readline';
 
 const prisma = new PrismaClient();
 
+const nonTtyLineIterator = !process.stdin.isTTY
+  ? readline.createInterface({ input: process.stdin, crlfDelay: Infinity })[Symbol.asyncIterator]()
+  : null;
+
+async function readNonTtyLine(question: string): Promise<string> {
+  process.stdout.write(question);
+  if (!nonTtyLineIterator) {
+    return '';
+  }
+  const next = await nonTtyLineIterator.next();
+  return next.done ? '' : String(next.value).trim();
+}
+
 function promptLine(question: string): Promise<string> {
+  if (!process.stdin.isTTY) {
+    return readNonTtyLine(question);
+  }
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
@@ -18,22 +34,13 @@ function promptLine(question: string): Promise<string> {
 }
 
 function promptHidden(question: string): Promise<string> {
+  if (!process.stdin.isTTY) {
+    return readNonTtyLine(question);
+  }
   return new Promise((resolve) => {
     const stdin = process.stdin;
     const stdout = process.stdout;
     stdout.write(question);
-
-    if (!stdin.isTTY) {
-      let data = '';
-      stdin.setEncoding('utf8');
-      stdin.on('data', (chunk) => {
-        data += chunk;
-      });
-      stdin.on('end', () => {
-        resolve(data.split(/\r?\n/)[0]?.trim() ?? '');
-      });
-      return;
-    }
 
     let value = '';
     stdin.setRawMode(true);

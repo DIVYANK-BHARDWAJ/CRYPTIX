@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { CryptixThrottlerGuard } from './common/guards/cryptix-throttler.guard';
 import { EnvConfig, validateEnv } from './config/env.validation';
 import { InfrastructureModule } from './common/cache/infrastructure.module';
+import { RedisThrottlerStorage } from './common/guards/redis-throttler.storage';
 import { MaintenanceGuard } from './common/guards/maintenance.guard';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
@@ -30,13 +31,20 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
       envFilePath: ['.env', '../../.env'],
     }),
     ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<EnvConfig, true>) => [
-        {
-          ttl: config.get('THROTTLE_TTL_MS', { infer: true }),
-          limit: config.get('THROTTLE_LIMIT', { infer: true }),
-        },
-      ],
+      inject: [ConfigService, RedisThrottlerStorage],
+      useFactory: (
+        config: ConfigService<EnvConfig, true>,
+        storage: RedisThrottlerStorage,
+      ) => ({
+        throttlers: [
+          {
+            ttl: config.get('THROTTLE_TTL_MS', { infer: true }),
+            limit: config.get('THROTTLE_LIMIT', { infer: true }),
+          },
+        ],
+        storage:
+          config.get('THROTTLE_STORAGE', { infer: true }) === 'memory' ? undefined : storage,
+      }),
     }),
     InfrastructureModule,
     PrismaModule,

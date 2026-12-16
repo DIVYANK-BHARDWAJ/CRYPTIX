@@ -11,6 +11,7 @@ import {
   TeamStatus as SharedTeamStatus,
 } from '@cryptix/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { SharedCacheService } from '../common/cache/shared-cache.service';
 import { CryptixHttpException } from '../common/exceptions/cryptix.exception';
 import { CompetitionClockService } from '../events/competition-clock.service';
 import {
@@ -33,7 +34,12 @@ export class LeaderboardService {
     private readonly prisma: PrismaService,
     private readonly clockService: CompetitionClockService,
     private readonly rankingService: RankingService,
+    private readonly cache: SharedCacheService,
   ) {}
+
+  async invalidateEventLeaderboard(eventId: string): Promise<void> {
+    await this.cache.del(`cryptix:leaderboard:${eventId}`);
+  }
 
   async computeMaximumPossibleScore(
     eventId: string,
@@ -144,24 +150,119 @@ export class LeaderboardService {
     const page = options.page ?? 1;
     const pageSize = options.pageSize ?? 50;
 
-    const event = await this.prisma.event.findUnique({
-      where: { id: eventId },
-      include: {
-        result: {
+    const snapshot = await this.cache.getOrSet(
+      `cryptix:leaderboard:${eventId}`,
+      2500,
+      async () => {
+        const event = await this.prisma.event.findUnique({
+          where: { id: eventId },
           include: {
-            publishedByAdmin: { select: { username: true } },
-            teamResults: {
-              orderBy: [{ finalRank: 'asc' }, { teamCodeSnapshot: 'asc' }],
+            result: {
               include: {
-                team: { select: { status: true, currentClueOrder: true } },
+                publishedByAdmin: { select: { username: true } },
+                teamResults: {
+                  orderBy: [{ finalRank: 'asc' }, { teamCodeSnapshot: 'asc' }],
+                  include: {
+                    team: { select: { status: true, currentClueOrder: true } },
+                  },
+                },
               },
             },
           },
-        },
-      },
-    });
+        });
 
-    if (!event) {
+        if (!event) {
+          return null;
+        }
+
+        const timing = this.clockService.buildTimingDto(event, new Date());
+        let maxPossibleScore = event.result?.maximumPossibleScore ?? 0;
+        let allEntries: LeaderboardEntryDto[] = [];
+        let resultSummary: EventResultSummaryDto | null = null;
+        let resultState: 'PROVISIONAL' | 'FINALIZED' | 'PUBLISHED' = 'PROVISIONAL';
+
+        if (event.result) {
+          resultState =
+            event.result.status === ResultStatus.PUBLISHED ? 'PUBLISHED' : 'FINALIZED';
+          resultSummary = {
+            id: event.result.id,
+            eventId: event.result.eventId,
+            rankingPolicyVersion: event.result.rankingPolicyVersion,
+            qualificationCount: event.result.qualificationCount,
+            maximumPossibleScore: event.result.maximumPossibleScore,
+            effectiveEndAt: event.result.effectiveEndAt.toISOString(),
+            finalizedAt: event.result.finalizedAt.toISOString(),
+            status: event.result.status as unknown as SharedResultStatus,
+            publishedAt: event.result.publishedAt ? event.result.publishedAt.toISOString() : null,
+            publishedByUsername: event.result.publishedByAdmin?.username ?? null,
+          };
+
+          allEntries = event.result.teamResults.map((tr) => ({
+            rank: tr.finalRank,
+            teamId: tr.teamId,
+            teamName: tr.teamNameSnapshot,
+            teamCode: tr.teamCodeSnapshot,
+            totalScore: tr.finalScore,
+            maximumPossibleScore: maxPossibleScore,
+            solvedCount: tr.solvedChallengeCount,
+            currentClueOrder: tr.team.currentClueOrder,
+            teamStatus: tr.team.status as unknown as SharedTeamStatus,
+            totalAttempts: tr.correctAttemptCount + tr.incorrectAttemptCount,
+            correctAttempts: tr.correctAttemptCount,
+            incorrectAttempts: tr.incorrectAttemptCount,
+            lastCorrectSolveAt: tr.lastCorrectSolveAt ? tr.lastCorrectSolveAt.toISOString() : null,
+            lastCorrectSolveElapsedMs: tr.lastCorrectSolveElapsedMs,
+            completedAt: tr.completedAt ? tr.completedAt.toISOString() : null,
+            completionElapsedMs: tr.completionElapsedMs,
+            qualificationStatus: tr.qualificationStatus as unknown as ProvisionalQualificationStatus,
+          }));
+        } else {
+          const [maxScore, rankableTeams] = await Promise.all([
+            this.computeMaximumPossibleScore(eventId),
+            this.loadRankableTeams(eventId),
+          ]);
+          maxPossibleScore = maxScore;
+          const ranked = this.rankingService.rankTeams(
+            rankableTeams,
+            event.qualificationCount,
+          );
+
+          allEntries = ranked.map((r) => ({
+            rank: r.rank,
+            teamId: r.teamId,
+            teamName: r.teamName,
+            teamCode: r.teamCode,
+            totalScore: r.authoritativeScore,
+            maximumPossibleScore: maxPossibleScore,
+            solvedCount: r.solvedCount,
+            currentClueOrder: r.currentClueOrder,
+            teamStatus: r.teamStatus as unknown as SharedTeamStatus,
+            totalAttempts: r.correctAttempts + r.incorrectAttempts,
+            correctAttempts: r.correctAttempts,
+            incorrectAttempts: r.incorrectAttempts,
+            lastCorrectSolveAt: r.lastCorrectSolveAt ? r.lastCorrectSolveAt.toISOString() : null,
+            lastCorrectSolveElapsedMs: r.lastCorrectSolveElapsedMs,
+            completedAt: r.completedAt ? r.completedAt.toISOString() : null,
+            completionElapsedMs: r.completionElapsedMs,
+            qualificationStatus: r.provisionalQualificationStatus,
+          }));
+        }
+
+        return {
+          eventId: event.id,
+          eventName: event.name,
+          eventStatus: event.status as unknown as SharedEventStatus,
+          timing,
+          qualificationCount: event.qualificationCount,
+          maximumPossibleScore: maxPossibleScore,
+          resultState,
+          resultSummary,
+          allEntries,
+        };
+      },
+    );
+
+    if (!snapshot) {
       throw new CryptixHttpException(
         CRYPTIX_ERROR_CODES.EVENT_NOT_FOUND,
         'Event not found',
@@ -169,78 +270,7 @@ export class LeaderboardService {
       );
     }
 
-    const timing = this.clockService.buildTimingDto(event, serverNow);
-    let maxPossibleScore = event.result?.maximumPossibleScore ?? 0;
-    let allEntries: LeaderboardEntryDto[] = [];
-    let resultSummary: EventResultSummaryDto | null = null;
-    let resultState: 'PROVISIONAL' | 'FINALIZED' | 'PUBLISHED' = 'PROVISIONAL';
-
-    if (event.result) {
-      resultState =
-        event.result.status === ResultStatus.PUBLISHED ? 'PUBLISHED' : 'FINALIZED';
-      resultSummary = {
-        id: event.result.id,
-        eventId: event.result.eventId,
-        rankingPolicyVersion: event.result.rankingPolicyVersion,
-        qualificationCount: event.result.qualificationCount,
-        maximumPossibleScore: event.result.maximumPossibleScore,
-        effectiveEndAt: event.result.effectiveEndAt.toISOString(),
-        finalizedAt: event.result.finalizedAt.toISOString(),
-        status: event.result.status as unknown as SharedResultStatus,
-        publishedAt: event.result.publishedAt ? event.result.publishedAt.toISOString() : null,
-        publishedByUsername: event.result.publishedByAdmin?.username ?? null,
-      };
-
-      allEntries = event.result.teamResults.map((tr) => ({
-        rank: tr.finalRank,
-        teamId: tr.teamId,
-        teamName: tr.teamNameSnapshot,
-        teamCode: tr.teamCodeSnapshot,
-        totalScore: tr.finalScore,
-        maximumPossibleScore: maxPossibleScore,
-        solvedCount: tr.solvedChallengeCount,
-        currentClueOrder: tr.team.currentClueOrder,
-        teamStatus: tr.team.status as unknown as SharedTeamStatus,
-        totalAttempts: tr.correctAttemptCount + tr.incorrectAttemptCount,
-        correctAttempts: tr.correctAttemptCount,
-        incorrectAttempts: tr.incorrectAttemptCount,
-        lastCorrectSolveAt: tr.lastCorrectSolveAt ? tr.lastCorrectSolveAt.toISOString() : null,
-        lastCorrectSolveElapsedMs: tr.lastCorrectSolveElapsedMs,
-        completedAt: tr.completedAt ? tr.completedAt.toISOString() : null,
-        completionElapsedMs: tr.completionElapsedMs,
-        qualificationStatus: tr.qualificationStatus as unknown as ProvisionalQualificationStatus,
-      }));
-    } else {
-      const [maxScore, rankableTeams] = await Promise.all([
-        this.computeMaximumPossibleScore(eventId),
-        this.loadRankableTeams(eventId),
-      ]);
-      maxPossibleScore = maxScore;
-      const ranked = this.rankingService.rankTeams(
-        rankableTeams,
-        event.qualificationCount,
-      );
-
-      allEntries = ranked.map((r) => ({
-        rank: r.rank,
-        teamId: r.teamId,
-        teamName: r.teamName,
-        teamCode: r.teamCode,
-        totalScore: r.authoritativeScore,
-        maximumPossibleScore: maxPossibleScore,
-        solvedCount: r.solvedCount,
-        currentClueOrder: r.currentClueOrder,
-        teamStatus: r.teamStatus as unknown as SharedTeamStatus,
-        totalAttempts: r.correctAttempts + r.incorrectAttempts,
-        correctAttempts: r.correctAttempts,
-        incorrectAttempts: r.incorrectAttempts,
-        lastCorrectSolveAt: r.lastCorrectSolveAt ? r.lastCorrectSolveAt.toISOString() : null,
-        lastCorrectSolveElapsedMs: r.lastCorrectSolveElapsedMs,
-        completedAt: r.completedAt ? r.completedAt.toISOString() : null,
-        completionElapsedMs: r.completionElapsedMs,
-        qualificationStatus: r.provisionalQualificationStatus,
-      }));
-    }
+    const { allEntries, timing, maximumPossibleScore: maxPossibleScore, resultState, resultSummary } = snapshot;
 
     const totalRegisteredTeams = allEntries.length;
     const participatingTeamCount = allEntries.filter((e) => e.totalAttempts > 0).length;
@@ -276,9 +306,9 @@ export class LeaderboardService {
     const pagedItems = filtered.slice(start, start + pageSize);
 
     return {
-      eventId: event.id,
-      eventName: event.name,
-      eventStatus: event.status as unknown as SharedEventStatus,
+      eventId: snapshot.eventId,
+      eventName: snapshot.eventName,
+      eventStatus: snapshot.eventStatus,
       serverNow: serverNow.toISOString(),
       generatedAt: serverNow.toISOString(),
       timing,
@@ -286,7 +316,7 @@ export class LeaderboardService {
       participatingTeamCount,
       eligibleTeamCount,
       completedTeamCount,
-      qualificationCount: event.qualificationCount,
+      qualificationCount: snapshot.qualificationCount,
       maximumPossibleScore: maxPossibleScore,
       rankingPolicy: RANKING_POLICY_DESCRIPTION,
       resultState,

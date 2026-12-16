@@ -13,6 +13,7 @@ import {
   ResourceDownloadUrlResponse,
 } from '@cryptix/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { SharedCacheService } from '../common/cache/shared-cache.service';
 import { TeamAuthGuard } from '../auth/guards/team-auth.guard';
 import { CurrentTeam } from '../auth/decorators/current-subject.decorator';
 import { ValidatedTeamSession } from '../auth/session.service';
@@ -28,6 +29,7 @@ export class CluesController {
     private readonly prisma: PrismaService,
     private readonly clockService: CompetitionClockService,
     private readonly evidenceStorage: EvidenceStorageService,
+    private readonly cache: SharedCacheService,
   ) {}
 
   @Get('current')
@@ -37,37 +39,48 @@ export class CluesController {
     @CurrentTeam() authTeam: ValidatedTeamSession['team'],
   ): Promise<CurrentClueResponse> {
     const serverNow = new Date();
+    const solvedCount = authTeam.solvedCount ?? 0;
 
-    const [event, team, solvedCount] = await Promise.all([
-      this.prisma.event.findUnique({
-        where: { id: authTeam.eventId },
-        select: {
-          id: true,
-          status: true,
-          durationSeconds: true,
-          expectedClueCount: true,
-          startedAt: true,
-          endsAt: true,
-          pausedAt: true,
-          completedAt: true,
-          totalPausedMilliseconds: true,
-        },
-      }),
-      this.prisma.team.findUnique({
-        where: { id: authTeam.id },
-        select: {
-          teamName: true,
-          score: true,
-          currentClueOrder: true,
-          status: true,
-        },
-      }),
-      this.prisma.solve.count({
-        where: { teamId: authTeam.id },
-      }),
-    ]);
+    const eventRaw = await this.cache.getOrSet(
+      `cryptix:event-meta:${authTeam.eventId}`,
+      1500,
+      async () => {
+        const ev = await this.prisma.event.findUnique({
+          where: { id: authTeam.eventId },
+          select: {
+            id: true,
+            status: true,
+            durationSeconds: true,
+            expectedClueCount: true,
+            startedAt: true,
+            endsAt: true,
+            pausedAt: true,
+            completedAt: true,
+            totalPausedMilliseconds: true,
+          },
+        });
+        if (!ev) return null;
+        return {
+          ...ev,
+          startedAt: ev.startedAt ? ev.startedAt.toISOString() : null,
+          endsAt: ev.endsAt ? ev.endsAt.toISOString() : null,
+          pausedAt: ev.pausedAt ? ev.pausedAt.toISOString() : null,
+          completedAt: ev.completedAt ? ev.completedAt.toISOString() : null,
+        };
+      },
+    );
 
-    if (!event || !team) {
+    const event = eventRaw
+      ? {
+          ...eventRaw,
+          startedAt: eventRaw.startedAt ? new Date(eventRaw.startedAt) : null,
+          endsAt: eventRaw.endsAt ? new Date(eventRaw.endsAt) : null,
+          pausedAt: eventRaw.pausedAt ? new Date(eventRaw.pausedAt) : null,
+          completedAt: eventRaw.completedAt ? new Date(eventRaw.completedAt) : null,
+        }
+      : null;
+
+    if (!event) {
       return {
         status: 'CANCELLED',
         team: {
@@ -87,14 +100,14 @@ export class CluesController {
     }
 
     const timingDto = this.clockService.buildTimingDto(event, serverNow);
-    const state = this.resolveState(team.status, event.status, serverNow, event.endsAt);
+    const state = this.resolveState(authTeam.status, event.status, serverNow, event.endsAt);
 
     if (state !== 'ACTIVE') {
       return {
         status: state,
         team: {
-          teamName: team.teamName,
-          score: team.score,
+          teamName: authTeam.teamName,
+          score: authTeam.score,
           solvedCount,
         },
         clue: null,
@@ -109,35 +122,67 @@ export class CluesController {
     }
 
     const [clue, totalPublishedClues] = await Promise.all([
-      this.prisma.clue.findFirst({
-        where: {
-          eventId: event.id,
-          order: team.currentClueOrder,
-          status: ClueStatus.PUBLISHED,
-        },
-        select: {
-          id: true,
-          order: true,
-          title: true,
-          questionText: true,
-          points: true,
-          difficulty: true,
-          answerFields: {
+      this.cache.getOrSet(
+        `cryptix:clue-meta:${event.id}:${authTeam.currentClueOrder}`,
+        5000,
+        () =>
+          this.prisma.clue.findFirst({
+            where: {
+              eventId: event.id,
+              order: authTeam.currentClueOrder,
+              status: ClueStatus.PUBLISHED,
+            },
             select: {
               id: true,
-              fieldKey: true,
-              label: true,
-              inputType: true,
-              validationType: true,
-              displayOrder: true,
-              required: true,
-              unit: true,
-              roundingHint: true,
+              order: true,
+              title: true,
+              questionText: true,
+              points: true,
+              difficulty: true,
+              answerFields: {
+                select: {
+                  id: true,
+                  fieldKey: true,
+                  label: true,
+                  inputType: true,
+                  validationType: true,
+                  displayOrder: true,
+                  required: true,
+                  unit: true,
+                  roundingHint: true,
+                },
+                orderBy: { displayOrder: 'asc' },
+              },
+              resources: {
+                select: {
+                  id: true,
+                  displayName: true,
+                  originalFileName: true,
+                  mimeType: true,
+                  fileSizeBytes: true,
+                },
+                orderBy: { createdAt: 'asc' },
+              },
             },
-            orderBy: { displayOrder: 'asc' },
-          },
-          variants: {
-            where: { teamId: authTeam.id },
+          }),
+      ),
+      this.cache.getOrSet(
+        `cryptix:clue-count:${event.id}`,
+        5000,
+        () =>
+          this.prisma.clue.count({
+            where: {
+              eventId: event.id,
+              status: ClueStatus.PUBLISHED,
+            },
+          }),
+      ),
+    ]);
+
+    const variant =
+      clue && clue.answerFields.length > 0
+        ? await this.prisma.challengeVariant.findFirst({
+            where: { clueId: clue.id, teamId: authTeam.id },
             select: {
               id: true,
               questionTextOverride: true,
@@ -152,33 +197,14 @@ export class CluesController {
                 orderBy: { originalFileName: 'asc' },
               },
             },
-            take: 1,
-          },
-          resources: {
-            select: {
-              id: true,
-              displayName: true,
-              originalFileName: true,
-              mimeType: true,
-              fileSizeBytes: true,
-            },
-            orderBy: { createdAt: 'asc' },
-          },
-        },
-      }),
-      this.prisma.clue.count({
-        where: {
-          eventId: event.id,
-          status: ClueStatus.PUBLISHED,
-        },
-      }),
-    ]);
+          })
+        : null;
 
     return {
       status: clue ? 'ACTIVE' : 'WAITING',
       team: {
-        teamName: team.teamName,
-        score: team.score,
+        teamName: authTeam.teamName,
+        score: authTeam.score,
         solvedCount,
       },
       clue: clue
@@ -187,7 +213,7 @@ export class CluesController {
             order: clue.order,
             totalClues: totalPublishedClues || event.expectedClueCount,
             title: clue.title,
-            questionText: clue.variants[0]?.questionTextOverride ?? clue.questionText,
+            questionText: variant?.questionTextOverride ?? clue.questionText,
             points: clue.points,
             difficulty: clue.difficulty as unknown as SharedClueDifficulty,
             answerFields: clue.answerFields.map((f) => ({
@@ -202,8 +228,8 @@ export class CluesController {
               roundingHint: f.roundingHint,
             })),
             resources:
-              clue.variants[0] && clue.variants[0].resources.length > 0
-                ? clue.variants[0].resources
+              variant && variant.resources.length > 0
+                ? variant.resources
                 : clue.resources,
           }
         : null,

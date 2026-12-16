@@ -154,6 +154,14 @@ export class AdminController {
     return this.eventsService.getEvent(eventId);
   }
 
+  private async invalidateEventStateCache(eventId: string): Promise<void> {
+    await Promise.all([
+      this.cache.del(`cryptix:event-meta:${eventId}`),
+      this.cache.del(`cryptix:event-status:${eventId}`),
+      this.cache.del('cryptix:event-status:latest'),
+    ]);
+  }
+
   @Post('events/:eventId/start')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -164,6 +172,7 @@ export class AdminController {
     @Req() req: RequestWithCorrelation,
   ) {
     await this.eventStateService.startEvent(eventId, admin.id, req.correlationId);
+    await this.invalidateEventStateCache(eventId);
     return this.eventsService.getEvent(eventId);
   }
 
@@ -178,6 +187,7 @@ export class AdminController {
     @Req() req: RequestWithCorrelation,
   ) {
     await this.eventStateService.pauseEvent(eventId, admin.id, dto.reason, req.correlationId);
+    await this.invalidateEventStateCache(eventId);
     return this.eventsService.getEvent(eventId);
   }
 
@@ -191,6 +201,7 @@ export class AdminController {
     @Req() req: RequestWithCorrelation,
   ) {
     await this.eventStateService.resumeEvent(eventId, admin.id, req.correlationId);
+    await this.invalidateEventStateCache(eventId);
     return this.eventsService.getEvent(eventId);
   }
 
@@ -205,6 +216,7 @@ export class AdminController {
     @Req() req: RequestWithCorrelation,
   ) {
     await this.eventStateService.endEvent(eventId, admin.id, dto.reason, req.correlationId);
+    await this.invalidateEventStateCache(eventId);
     return this.eventsService.getEvent(eventId);
   }
 
@@ -219,6 +231,7 @@ export class AdminController {
     @Req() req: RequestWithCorrelation,
   ) {
     await this.eventStateService.cancelEvent(eventId, admin.id, dto.reason, req.correlationId);
+    await this.invalidateEventStateCache(eventId);
     return this.eventsService.getEvent(eventId);
   }
 
@@ -643,7 +656,9 @@ export class AdminController {
   async setEmergencyMaintenance(
     @Body() body: { enabled: boolean; reason?: string },
     @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
   ) {
+    const previous = await this.cache.getEmergencyMaintenance();
     const state = {
       enabled: Boolean(body.enabled),
       reason: body.reason?.trim() || undefined,
@@ -651,6 +666,29 @@ export class AdminController {
       activatedBy: admin.username,
     };
     await this.cache.setEmergencyMaintenance(state);
-    return state;
+
+    let dbReconciliation: { eventId: string | null; action: string; restoredMs: number } = {
+      eventId: null,
+      action: 'SKIPPED_DB_UNREACHABLE',
+      restoredMs: 0,
+    };
+    try {
+      dbReconciliation = await this.eventStateService.reconcileMaintenanceOutage({
+        enabled: state.enabled,
+        outageStartedAt: previous.activatedAt ? new Date(previous.activatedAt) : undefined,
+        adminId: admin.id,
+        reason: state.reason,
+        correlationId: req.correlationId,
+      });
+      if (dbReconciliation.eventId) {
+        await this.cache.del(`cryptix:event-meta:${dbReconciliation.eventId}`);
+        await this.cache.del(`cryptix:event-status:${dbReconciliation.eventId}`);
+        await this.cache.del('cryptix:event-status:latest');
+      }
+    } catch {
+      // PostgreSQL may be unavailable during emergency outage; Redis flag remains active.
+    }
+
+    return { ...state, dbReconciliation };
   }
 }

@@ -17,7 +17,7 @@ export class EventsController {
   ) {}
 
   @Get('status')
-  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @Throttle({ default: { limit: 3000, ttl: 60000 } })
   @ApiOperation({ summary: 'Get authoritative event status and server-synchronized timing' })
   @ApiQuery({ name: 'eventId', required: false, type: String })
   async getEventStatus(@Query('eventId') eventId?: string): Promise<EventStatusResponse> {

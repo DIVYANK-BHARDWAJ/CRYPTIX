@@ -1,7 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as net from 'net';
-import * as tls from 'tls';
+import Redis from 'ioredis';
 import { EnvConfig } from '../../config/env.validation';
 
 export interface MaintenanceState {
@@ -11,13 +10,30 @@ export interface MaintenanceState {
   activatedBy?: string;
 }
 
+const INCR_TTL_LUA = `
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+local pttl = redis.call('PTTL', KEYS[1])
+if pttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  pttl = tonumber(ARGV[1])
+end
+return { current, pttl }
+`;
+
 @Injectable()
 export class SharedCacheService implements OnModuleDestroy {
   private readonly logger = new Logger(SharedCacheService.name);
   private readonly redisUrl?: string;
+  private readonly redisCacheMode: 'full' | 'control-only';
+  private readonly redis?: Redis;
   private readonly localCache = new Map<string, { value: unknown; expiresAt: number }>();
+  private readonly localCounters = new Map<string, { count: number; expiresAt: number }>();
   private readonly inFlight = new Map<string, Promise<unknown>>();
   private readonly maxLocalEntries = 2000;
+  private readonly maxLocalCounters = 10000;
   private hits = 0;
   private misses = 0;
   private redisErrors = 0;
@@ -25,20 +41,47 @@ export class SharedCacheService implements OnModuleDestroy {
 
   constructor(private readonly configService: ConfigService<EnvConfig, true>) {
     this.redisUrl = this.configService.get('REDIS_URL', { infer: true });
+    this.redisCacheMode = this.configService.get('REDIS_CACHE_MODE', { infer: true });
+    if (this.redisUrl) {
+      const useTls = this.redisUrl.startsWith('rediss://');
+      this.redis = new Redis(this.redisUrl, {
+        connectTimeout: 2500,
+        commandTimeout: 1500,
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+        lazyConnect: false,
+        ...(useTls ? { tls: {} } : {}),
+        retryStrategy: (times) => Math.min(times * 250, 3000),
+      });
+      this.redis.on('error', (err) => {
+        this.redisErrors++;
+        this.logger.warn(`Redis client error: ${err.message}`);
+      });
+    }
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
     this.localCache.clear();
+    this.localCounters.clear();
     this.inFlight.clear();
+    if (this.redis) {
+      try {
+        await this.redis.quit();
+      } catch {
+        this.redis.disconnect();
+      }
+    }
   }
 
   getStats() {
     return {
-      backend: this.redisUrl ? 'redis+local-fallback' : 'in-memory',
+      backend: this.redis ? 'ioredis+local-fallback' : 'in-memory',
+      redisStatus: this.redis ? this.redis.status : 'disabled',
       hits: this.hits,
       misses: this.misses,
       redisErrors: this.redisErrors,
       localEntries: this.localCache.size,
+      localCounters: this.localCounters.size,
     };
   }
 
@@ -70,17 +113,23 @@ export class SharedCacheService implements OnModuleDestroy {
     return promise;
   }
 
-  async get<T>(key: string): Promise<T | null> {
-    if (this.redisUrl) {
+  async get<T>(key: string, forceRedis = false): Promise<T | null> {
+    const useRedis =
+      this.redis &&
+      this.redis.status === 'ready' &&
+      (forceRedis || this.redisCacheMode === 'full');
+    if (useRedis && this.redis) {
       try {
-        const raw = await this.redisCommand(['GET', key]);
+        const raw = await this.redis.get(key);
         if (typeof raw === 'string') {
           return JSON.parse(raw) as T;
         }
         return null;
       } catch (err) {
         this.redisErrors++;
-        this.logger.warn(`Redis GET failed for "${key}", using bounded fallback: ${err instanceof Error ? err.message : 'err'}`);
+        this.logger.warn(
+          `Redis GET failed for "${key}", using bounded fallback: ${err instanceof Error ? err.message : 'err'}`,
+        );
       }
     }
 
@@ -93,16 +142,22 @@ export class SharedCacheService implements OnModuleDestroy {
     return entry.value as T;
   }
 
-  async set(key: string, value: unknown, ttlMs: number): Promise<void> {
+  async set(key: string, value: unknown, ttlMs: number, forceRedis = false): Promise<void> {
     const serialized = JSON.stringify(value);
-    if (this.redisUrl) {
+    const useRedis =
+      this.redis &&
+      this.redis.status === 'ready' &&
+      (forceRedis || this.redisCacheMode === 'full');
+    if (useRedis && this.redis) {
       try {
         const ttlSec = Math.max(1, Math.ceil(ttlMs / 1000));
-        await this.redisCommand(['SETEX', key, String(ttlSec), serialized]);
+        await this.redis.setex(key, ttlSec, serialized);
         return;
       } catch (err) {
         this.redisErrors++;
-        this.logger.warn(`Redis SETEX failed for "${key}": ${err instanceof Error ? err.message : 'err'}`);
+        this.logger.warn(
+          `Redis SETEX failed for "${key}": ${err instanceof Error ? err.message : 'err'}`,
+        );
       }
     }
 
@@ -115,111 +170,73 @@ export class SharedCacheService implements OnModuleDestroy {
 
   async del(key: string): Promise<void> {
     this.localCache.delete(key);
-    if (this.redisUrl) {
+    if (this.redis && this.redis.status === 'ready') {
       try {
-        await this.redisCommand(['DEL', key]);
+        await this.redis.del(key);
       } catch {
         this.redisErrors++;
       }
     }
   }
 
+  async incrWithTtl(
+    key: string,
+    ttlMs: number,
+  ): Promise<{ totalHits: number; timeToExpire: number }> {
+    const safeTtlMs = Math.max(1000, ttlMs);
+    if (this.redis && this.redis.status === 'ready' && this.redisCacheMode === 'full') {
+      try {
+        const res = (await this.redis.eval(INCR_TTL_LUA, 1, key, String(safeTtlMs))) as [
+          number,
+          number,
+        ];
+        return {
+          totalHits: Number(res[0]),
+          timeToExpire: Math.max(1, Math.ceil(Number(res[1]) / 1000)),
+        };
+      } catch (err) {
+        this.redisErrors++;
+        this.logger.warn(
+          `Redis INCR failed for "${key}", using bounded fallback: ${err instanceof Error ? err.message : 'err'}`,
+        );
+      }
+    }
+
+    const now = Date.now();
+    const existing = this.localCounters.get(key);
+    if (!existing || now > existing.expiresAt) {
+      if (this.localCounters.size >= this.maxLocalCounters) {
+        const oldestKey = this.localCounters.keys().next().value;
+        if (oldestKey) this.localCounters.delete(oldestKey);
+      }
+      this.localCounters.set(key, { count: 1, expiresAt: now + safeTtlMs });
+      return { totalHits: 1, timeToExpire: Math.ceil(safeTtlMs / 1000) };
+    }
+
+    existing.count += 1;
+    return {
+      totalHits: existing.count,
+      timeToExpire: Math.max(1, Math.ceil((existing.expiresAt - now) / 1000)),
+    };
+  }
+
   async getEmergencyMaintenance(): Promise<MaintenanceState> {
-    const val = await this.get<MaintenanceState>('cryptix:system:maintenance');
+    const val = await this.get<MaintenanceState>('cryptix:system:maintenance', true);
     return val ?? this.maintenanceFallback;
   }
 
   async setEmergencyMaintenance(state: MaintenanceState): Promise<void> {
     this.maintenanceFallback = state;
-    await this.set('cryptix:system:maintenance', state, 24 * 60 * 60 * 1000);
+    await this.set('cryptix:system:maintenance', state, 24 * 60 * 60 * 1000, true);
   }
 
   async pingRedis(): Promise<boolean> {
-    if (!this.redisUrl) return true;
+    if (!this.redis) return true;
     try {
-      const res = await this.redisCommand(['PING']);
+      const res = await this.redis.ping();
       return res === 'PONG';
     } catch {
       return false;
     }
-  }
-
-  private redisCommand(args: string[]): Promise<string | number | null> {
-    return new Promise((resolve, reject) => {
-      if (!this.redisUrl) {
-        reject(new Error('No REDIS_URL configured'));
-        return;
-      }
-      const u = new URL(this.redisUrl);
-      const isTls = u.protocol === 'rediss:';
-      const port = Number(u.port || (isTls ? 6380 : 6379));
-      const host = u.hostname;
-      const password = u.password ? decodeURIComponent(u.password) : undefined;
-      const username = u.username ? decodeURIComponent(u.username) : undefined;
-
-      const encodeCmd = (parts: string[]) =>
-        `*${parts.length}\r\n` +
-        parts.map((p) => `$${Buffer.byteLength(p, 'utf8')}\r\n${p}\r\n`).join('');
-
-      const socket = isTls
-        ? tls.connect({ host, port, servername: host })
-        : net.createConnection({ host, port });
-
-      socket.setTimeout(1500);
-      let buffer = '';
-      let authed = !password;
-      let settled = false;
-
-      const finish = (err: Error | null, res?: string | number | null) => {
-        if (settled) return;
-        settled = true;
-        socket.destroy();
-        if (err) reject(err);
-        else resolve(res ?? null);
-      };
-
-      socket.on('error', (err) => finish(err));
-      socket.on('timeout', () => finish(new Error('Redis command timeout')));
-      socket.on('connect', () => {
-        if (password) {
-          const authArgs = username && username !== 'default' ? ['AUTH', username, password] : ['AUTH', password];
-          socket.write(encodeCmd(authArgs));
-        } else {
-          socket.write(encodeCmd(args));
-        }
-      });
-
-      socket.on('data', (chunk) => {
-        buffer += chunk.toString('utf8');
-        if (!buffer.endsWith('\r\n')) return;
-
-        if (!authed) {
-          if (buffer.startsWith('+OK')) {
-            authed = true;
-            buffer = '';
-            socket.write(encodeCmd(args));
-            return;
-          }
-          finish(new Error(`Redis AUTH failed: ${buffer.trim()}`));
-          return;
-        }
-
-        const first = buffer[0];
-        if (first === '+') {
-          finish(null, buffer.slice(1, buffer.indexOf('\r\n')));
-        } else if (first === ':') {
-          finish(null, Number(buffer.slice(1, buffer.indexOf('\r\n'))));
-        } else if (first === '$') {
-          const nl = buffer.indexOf('\r\n');
-          const len = Number(buffer.slice(1, nl));
-          if (len === -1) finish(null, null);
-          else finish(null, buffer.slice(nl + 2, nl + 2 + len));
-        } else if (first === '-') {
-          finish(new Error(buffer.slice(1, buffer.indexOf('\r\n'))));
-        } else {
-          finish(null, buffer.trim());
-        }
-      });
-    });
   }
 }

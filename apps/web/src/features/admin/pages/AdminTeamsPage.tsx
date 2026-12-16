@@ -132,8 +132,8 @@ export function AdminTeamsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#E2E8F0]">Teams</h1>
-          <p className="text-sm text-[#94A3B8]">
+          <h1 className="text-2xl font-bold text-[#F4F1E8]">Teams</h1>
+          <p className="text-sm text-[#A5A5A5]">
             Register participants, import rosters, and monitor live progress.
           </p>
         </div>
@@ -164,12 +164,12 @@ export function AdminTeamsPage() {
       </div>
 
       {singleCred && (
-        <div className="rounded-lg border border-[#22C55E]/40 bg-[#22C55E]/10 p-4 text-xs text-[#E2E8F0]">
-          <p className="font-semibold text-[#22C55E]">
+        <div className="rounded-lg border border-[#39C98A]/40 bg-[#39C98A]/10 p-4 text-xs text-[#F4F1E8]">
+          <p className="font-semibold text-[#39C98A]">
             Team registered! Copy this one-time credential now (it cannot be retrieved later):
           </p>
           <p className="mt-1 font-mono text-sm">
-            {singleCred.teamCode}: <span className="text-[#22D3EE]">{singleCred.credential}</span>
+            {singleCred.teamCode}: <span className="text-[#E5B94E]">{singleCred.credential}</span>
           </p>
           <Button size="sm" variant="outline" className="mt-2" onClick={() => setSingleCred(null)}>
             Dismiss
@@ -178,7 +178,7 @@ export function AdminTeamsPage() {
       )}
 
       {showRegister && (
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader>
             <CardTitle className="text-base">Register Team</CardTitle>
           </CardHeader>
@@ -190,7 +190,7 @@ export function AdminTeamsPage() {
                 placeholder="Team Name"
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
-                className="rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0]"
+                className="rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8]"
               />
               <input
                 type="text"
@@ -198,14 +198,14 @@ export function AdminTeamsPage() {
                 placeholder="TEAM-001"
                 value={teamCode}
                 onChange={(e) => setTeamCode(e.target.value)}
-                className="rounded border border-[#253142] bg-[#080C14] px-3 py-2 font-mono text-sm text-[#E2E8F0]"
+                className="rounded border border-[#30343B] bg-[#080808] px-3 py-2 font-mono text-sm text-[#F4F1E8]"
               />
               <input
                 type="text"
                 placeholder="Captain (optional)"
                 value={captainName}
                 onChange={(e) => setCaptainName(e.target.value)}
-                className="rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-sm text-[#E2E8F0]"
+                className="rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-sm text-[#F4F1E8]"
               />
               <div className="flex gap-2">
                 <input
@@ -214,7 +214,7 @@ export function AdminTeamsPage() {
                   max={20}
                   value={participantCount}
                   onChange={(e) => setParticipantCount(Number(e.target.value))}
-                  className="w-20 rounded border border-[#253142] bg-[#080C14] px-2 py-2 font-mono text-sm text-[#E2E8F0]"
+                  className="w-20 rounded border border-[#30343B] bg-[#080808] px-2 py-2 font-mono text-sm text-[#F4F1E8]"
                 />
                 <Button type="submit" disabled={createTeamMutation.isPending}>
                   Create
@@ -222,7 +222,7 @@ export function AdminTeamsPage() {
               </div>
             </form>
             {createTeamMutation.isError && (
-              <p className="mt-2 text-xs text-[#EF4444]">
+              <p className="mt-2 text-xs text-[#E05252]">
                 {createTeamMutation.error instanceof ApiClientError
                   ? createTeamMutation.error.message
                   : 'Failed to register team'}
@@ -233,7 +233,7 @@ export function AdminTeamsPage() {
       )}
 
       {showImport && (
-        <Card className="border-[#253142] bg-[#111B2A]">
+        <Card className="border-[#30343B] bg-[#111111]">
           <CardHeader>
             <CardTitle className="text-base">Bulk Team CSV Import</CardTitle>
             <CardDescription>
@@ -250,23 +250,23 @@ export function AdminTeamsPage() {
                 type="file"
                 accept=".csv,text/csv"
                 onChange={(e) => void handleCsvFile(e.target.files?.[0])}
-                className="text-xs text-[#94A3B8] file:mr-3 file:rounded file:border-0 file:bg-[#22D3EE] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-950"
+                className="text-xs text-[#A5A5A5] file:mr-3 file:rounded file:border-0 file:bg-[#E5B94E] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-950"
               />
             </div>
 
             {validateImportMutation.data && (
-              <div className="rounded border border-[#253142] bg-[#080C14] p-4 text-xs space-y-2">
+              <div className="rounded border border-[#30343B] bg-[#080808] p-4 text-xs space-y-2">
                 <div className="flex gap-4 font-mono">
                   <span>Total: {validateImportMutation.data.totalRows}</span>
-                  <span className="text-[#22C55E]">
+                  <span className="text-[#39C98A]">
                     Valid: {validateImportMutation.data.validRows.length}
                   </span>
-                  <span className="text-[#EF4444]">
+                  <span className="text-[#E05252]">
                     Errors: {validateImportMutation.data.errors.length}
                   </span>
                 </div>
                 {validateImportMutation.data.errors.length > 0 && (
-                  <ul className="space-y-1 text-[#EF4444]">
+                  <ul className="space-y-1 text-[#E05252]">
                     {validateImportMutation.data.errors.slice(0, 10).map((err, i) => (
                       <li key={i}>
                         Row {err.rowNumber} {err.teamCode ? `(${err.teamCode})` : ''}: {err.message}
@@ -286,9 +286,9 @@ export function AdminTeamsPage() {
             )}
 
             {importedCreds.length > 0 && (
-              <div className="rounded border border-[#22C55E]/40 bg-[#22C55E]/10 p-4 space-y-3">
+              <div className="rounded border border-[#39C98A]/40 bg-[#39C98A]/10 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold text-[#22C55E]">
+                  <p className="text-xs font-semibold text-[#39C98A]">
                     Imported {importedCreds.length} teams. Download credentials now — they will be cleared when you leave this page.
                   </p>
                   <Button size="sm" onClick={downloadCredentialsCsv}>
@@ -302,11 +302,11 @@ export function AdminTeamsPage() {
         </Card>
       )}
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#94A3B8]" />
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#A5A5A5]" />
               <input
                 type="text"
                 placeholder="Search team name or code..."
@@ -315,7 +315,7 @@ export function AdminTeamsPage() {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="rounded border border-[#253142] bg-[#080C14] pl-8 pr-3 py-1.5 text-xs text-[#E2E8F0]"
+                className="rounded border border-[#30343B] bg-[#080808] pl-8 pr-3 py-1.5 text-xs text-[#F4F1E8]"
               />
             </div>
 
@@ -325,7 +325,7 @@ export function AdminTeamsPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded border border-[#253142] bg-[#080C14] px-2.5 py-1.5 font-mono text-xs text-[#E2E8F0]"
+              className="rounded border border-[#30343B] bg-[#080808] px-2.5 py-1.5 font-mono text-xs text-[#F4F1E8]"
             >
               <option value="">All Statuses</option>
               <option value="REGISTERED">REGISTERED</option>
@@ -335,7 +335,7 @@ export function AdminTeamsPage() {
               <option value="DISQUALIFIED">DISQUALIFIED</option>
             </select>
           </div>
-          <span className="font-mono text-xs text-[#94A3B8]">
+          <span className="font-mono text-xs text-[#A5A5A5]">
             {data ? `${data.total} total teams` : ''}
           </span>
         </CardHeader>
@@ -343,11 +343,11 @@ export function AdminTeamsPage() {
           {isLoading ? (
             <LoadingState label="Loading teams..." />
           ) : !data?.items.length ? (
-            <p className="py-8 text-center text-sm text-[#94A3B8]">No teams match the filter.</p>
+            <p className="py-8 text-center text-sm text-[#A5A5A5]">No teams match the filter.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#253142] font-mono uppercase text-[#94A3B8]">
+                <thead className="border-b border-[#30343B] font-mono uppercase text-[#A5A5A5]">
                   <tr>
                     <th className="py-2 pr-3">Team</th>
                     <th className="py-2 pr-3">Status</th>
@@ -359,12 +359,12 @@ export function AdminTeamsPage() {
                     <th className="py-2 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#253142]/60">
+                <tbody className="divide-y divide-[#30343B]/60">
                   {data.items.map((t) => (
-                    <tr key={t.id} className="hover:bg-[#0D1420]">
+                    <tr key={t.id} className="hover:bg-[#111111]">
                       <td className="py-2.5 pr-3">
-                        <div className="font-medium text-[#E2E8F0]">{t.teamName}</div>
-                        <div className="font-mono text-[11px] text-[#94A3B8]">{t.teamCode}</div>
+                        <div className="font-medium text-[#F4F1E8]">{t.teamName}</div>
+                        <div className="font-mono text-[11px] text-[#A5A5A5]">{t.teamCode}</div>
                       </td>
                       <td className="py-2.5 pr-3">
                         <Badge
@@ -383,11 +383,11 @@ export function AdminTeamsPage() {
                       </td>
                       <td className="py-2.5 pr-3 font-mono">{t.currentClueOrder}</td>
                       <td className="py-2.5 pr-3 font-mono">{t.solvedCount}</td>
-                      <td className="py-2.5 pr-3 font-mono text-[#22D3EE]">{t.score}</td>
-                      <td className="py-2.5 pr-3 font-mono text-[#94A3B8]">
+                      <td className="py-2.5 pr-3 font-mono text-[#E5B94E]">{t.score}</td>
+                      <td className="py-2.5 pr-3 font-mono text-[#A5A5A5]">
                         {t.correctAttempts}/{t.totalAttempts}
                       </td>
-                      <td className="py-2.5 pr-3 font-mono text-[11px] text-[#94A3B8]">
+                      <td className="py-2.5 pr-3 font-mono text-[11px] text-[#A5A5A5]">
                         {formatIstTimestamp(t.lastActiveAt)}
                       </td>
                       <td className="py-2.5 text-right">

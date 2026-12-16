@@ -14,6 +14,7 @@ const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export interface AdminAuthenticatedRequest extends Request {
   admin?: ValidatedAdminSession['admin'];
   adminSessionId?: string;
+  __validatedAdminSession?: ValidatedAdminSession;
 }
 
 @Injectable()
@@ -32,7 +33,8 @@ export class AdminAuthGuard implements CanActivate {
       );
     }
 
-    const validated = await this.sessionService.validateAdminSession(rawToken);
+    const validated =
+      req.__validatedAdminSession ?? (await this.sessionService.validateAdminSession(rawToken));
     if (!validated) {
       throw new CryptixHttpException(
         CRYPTIX_ERROR_CODES.UNAUTHENTICATED,

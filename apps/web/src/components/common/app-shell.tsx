@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Shield, Terminal, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { CryptixLogo } from '@/components/common/cryptix-logo';
 import { useHealthReady } from '@/hooks/use-health';
 import { cn } from '@/lib/utils';
 
@@ -16,20 +17,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#090b10] text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-[#232a38] bg-[#090b10]/90 backdrop-blur">
+    <div className="obsidian-grid-bg flex min-h-screen flex-col text-[#F4F1E8]">
+      <header className="sticky top-0 z-30 border-b border-[#40351F]/60 bg-[#080808]/95">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded border border-cyan-500/40 bg-cyan-500/10 font-mono text-xs font-bold text-cyan-300">
-                CX
-              </div>
-              <span className="font-mono text-sm font-semibold tracking-widest text-slate-100">
-                CRYPTIX
-              </span>
+            <Link to="/" aria-label="CRYPTIX Home">
+              <CryptixLogo variant="wordmark" size="sm" />
             </Link>
 
-            <nav className="hidden items-center gap-1 sm:flex">
+            <nav className="hidden items-center gap-1 sm:flex" aria-label="Primary">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -43,8 +39,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     className={cn(
                       'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
                       active
-                        ? 'bg-[#171c26] text-cyan-300'
-                        : 'text-slate-400 hover:bg-[#11151d] hover:text-slate-200',
+                        ? 'border border-[#40351F] bg-[#1B1B1B] text-[#E5B94E]'
+                        : 'text-[#A5A5A5] hover:bg-[#111111] hover:text-[#F4F1E8]',
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" />
@@ -57,12 +53,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-3">
             {isLoading ? (
-              <Badge variant="muted">API: CHECKING</Badge>
+              <Badge variant="muted">SYS: CHECKING</Badge>
             ) : isError || health?.status !== 'ok' ? (
-              <Badge variant="danger">API: OFFLINE</Badge>
+              <Badge variant="danger">SYS: OFFLINE</Badge>
             ) : (
               <Badge variant="success">
-                SYS: READY ({health.checks?.database.latencyMs ?? 0}ms)
+                SYS: ONLINE ({health.checks?.database.latencyMs ?? 0}ms)
               </Badge>
             )}
           </div>
@@ -73,8 +69,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-[#232a38] py-4 text-center font-mono text-xs text-slate-500">
-        CRYPTIX // INVESTIGATE. DECODE. CONQUER.
+      <footer className="border-t border-[#30343B]/60 bg-[#080808] py-4 text-center font-mono text-[11px] tracking-[0.2em] text-[#858585]">
+        CRYPTIX // NEXORA TECHNOLOGIES // INVESTIGATE. DECODE. CONQUER.
       </footer>
     </div>
   );

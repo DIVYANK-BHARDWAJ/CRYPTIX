@@ -43,15 +43,15 @@ export function AdminExportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#E2E8F0]">Operational Exports</h1>
-        <p className="text-sm text-[#94A3B8]">
+        <h1 className="text-2xl font-bold text-[#F4F1E8]">Operational Exports</h1>
+        <p className="text-sm text-[#A5A5A5]">
           Formula-injection-safe CSV exports. All exports are recorded in the audit log.
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         {exportTypes.map((item) => (
-          <Card key={item.type} className="border-[#253142] bg-[#111B2A]">
+          <Card key={item.type} className="border-[#30343B] bg-[#111111]">
             <CardHeader>
               <CardTitle className="text-base">{item.title}</CardTitle>
               <CardDescription>{item.description}</CardDescription>

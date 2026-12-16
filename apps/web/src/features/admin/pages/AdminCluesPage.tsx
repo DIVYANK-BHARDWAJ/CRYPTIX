@@ -56,8 +56,8 @@ export function AdminCluesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#E2E8F0]">Challenges</h1>
-          <p className="text-sm text-[#94A3B8]">
+          <h1 className="text-2xl font-bold text-[#F4F1E8]">Challenges</h1>
+          <p className="text-sm text-[#A5A5A5]">
             Manage sequential challenges, accepted answers, and publication status.
           </p>
         </div>
@@ -103,7 +103,7 @@ export function AdminCluesPage() {
         importBankMutation.isError ||
         generateVariantsMutation.isError ||
         verifyVariantsMutation.isError) && (
-        <div className="rounded border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 py-2.5 text-xs text-[#EF4444]">
+        <div className="rounded border border-[#E05252]/40 bg-[#E05252]/10 px-4 py-2.5 text-xs text-[#E05252]">
           {((clueAction.error ??
             reorderMutation.error ??
             importBankMutation.error ??
@@ -119,13 +119,13 @@ export function AdminCluesPage() {
       )}
 
       {verifyVariantsMutation.isSuccess && (
-        <div className="flex items-center gap-2 rounded border border-[#22C55E]/40 bg-[#22C55E]/10 px-4 py-2.5 text-xs text-[#22C55E]">
+        <div className="flex items-center gap-2 rounded border border-[#39C98A]/40 bg-[#39C98A]/10 px-4 py-2.5 text-xs text-[#39C98A]">
           <CheckCircle2 className="h-4 w-4" />
           Verified {verifyVariantsMutation.data.verifiedCount} of {verifyVariantsMutation.data.total} private MinIO resources (Failed: {verifyVariantsMutation.data.failedCount}).
         </div>
       )}
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader>
           <CardTitle className="text-base">
             Challenge Sequence ({clues?.length ?? 0} / {event?.expectedClueCount ?? 10})
@@ -135,7 +135,7 @@ export function AdminCluesPage() {
           {isLoading ? (
             <LoadingState label="Loading challenges..." />
           ) : !clues?.length ? (
-            <p className="py-8 text-center text-sm text-[#94A3B8]">
+            <p className="py-8 text-center text-sm text-[#A5A5A5]">
               No challenges created yet.
             </p>
           ) : (
@@ -143,21 +143,21 @@ export function AdminCluesPage() {
               {clues.map((clue, idx) => (
                 <div
                   key={clue.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#253142] bg-[#080C14] px-4 py-3"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#30343B] bg-[#080808] px-4 py-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#22D3EE]">
+                      <span className="font-mono text-xs font-bold text-[#E5B94E]">
                         #{clue.order}
                       </span>
-                      <span className="font-medium text-[#E2E8F0]">{clue.title}</span>
+                      <span className="font-medium text-[#F4F1E8]">{clue.title}</span>
                       <Badge variant={clue.status === 'PUBLISHED' ? 'success' : 'muted'}>
                         {clue.status}
                       </Badge>
                       <Badge variant="muted">{clue.difficulty}</Badge>
                       <Badge variant="blue">{clue.points} pts</Badge>
                     </div>
-                    <div className="mt-1 font-mono text-[11px] text-[#94A3B8]">
+                    <div className="mt-1 font-mono text-[11px] text-[#A5A5A5]">
                       Answers: {clue.answerFields && clue.answerFields.length > 0
                         ? `${clue.answerFields.length} structured field(s)`
                         : clue.answerConfigured
@@ -171,7 +171,7 @@ export function AdminCluesPage() {
                         {clue.answerFields.map((f) => (
                           <span
                             key={f.fieldKey}
-                            className="rounded border border-[#253142] bg-[#111B2A] px-2 py-0.5 font-mono text-[10px] text-[#94A3B8]"
+                            className="rounded border border-[#30343B] bg-[#111111] px-2 py-0.5 font-mono text-[10px] text-[#A5A5A5]"
                           >
                             {f.label} ({f.validationType})
                           </span>
@@ -255,12 +255,12 @@ export function AdminCluesPage() {
       </Card>
 
       {/* Team-Specific Variant & Evidence Status */}
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader>
           <CardTitle className="text-base">
             Team-Specific Variants & Private Evidence ({variants?.length ?? 0})
           </CardTitle>
-          <CardDescription className="text-[#94A3B8]">
+          <CardDescription className="text-[#A5A5A5]">
             {jobs && jobs[0]
               ? `Latest job: ${jobs[0].status} · ${jobs[0].completedVariants} completed, ${jobs[0].failedVariants} failed (v${jobs[0].contentVersion})`
               : 'No variant generation jobs executed yet.'}
@@ -268,7 +268,7 @@ export function AdminCluesPage() {
         </CardHeader>
         <CardContent>
           {!variants?.length ? (
-            <p className="py-4 text-xs text-[#94A3B8]">
+            <p className="py-4 text-xs text-[#A5A5A5]">
               Register teams and click Generate Team Variants to build deterministic per-team evidence packages.
             </p>
           ) : (
@@ -276,10 +276,10 @@ export function AdminCluesPage() {
               {variants.slice(0, 30).map((v) => (
                 <div
                   key={v.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-xs"
                 >
                   <div className="font-mono">
-                    <span className="font-bold text-[#22D3EE]">{v.teamCode}</span> · Case{' '}
+                    <span className="font-bold text-[#E5B94E]">{v.teamCode}</span> · Case{' '}
                     {String(v.clueOrder).padStart(2, '0')} · {v.answerFieldCount} fields
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -295,11 +295,11 @@ export function AdminCluesPage() {
                           const prev = await fetchVariantResourcePreviewUrl(eventId, r.id);
                           window.open(prev.downloadUrl, '_blank', 'noopener,noreferrer');
                         }}
-                        className="inline-flex items-center gap-1 rounded border border-[#253142] bg-[#111B2A] px-2 py-0.5 font-mono text-[10px] text-[#E2E8F0] hover:border-[#22D3EE]"
+                        className="inline-flex items-center gap-1 rounded border border-[#30343B] bg-[#111111] px-2 py-0.5 font-mono text-[10px] text-[#F4F1E8] hover:border-[#E5B94E]"
                         title={`SHA-256: ${r.sha256Checksum}`}
                       >
                         {r.originalFileName}
-                        <ExternalLink className="h-2.5 w-2.5 text-[#22D3EE]" />
+                        <ExternalLink className="h-2.5 w-2.5 text-[#E5B94E]" />
                       </button>
                     ))}
                   </div>

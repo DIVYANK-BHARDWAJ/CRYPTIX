@@ -1,23 +1,23 @@
-# CRYPTIX — Infrastructure Provider Verification & Cost Report
+# CRYPTIX — Card-Free Zero-Cost Cloud Infrastructure & Quota Report (₹0 Budget)
 
-## 1. Verified Provider Limits (Official Documentation Check)
-- **Vercel (Frontend CDN)**:
-  - *Hobby ($0/mo)*: 100 GB Fast Data Transfer, 1M CDN requests, hard pause on overage, non-commercial use only.
-  - *Pro ($20/mo per seat)*: Includes $20 usage credit, commercial/event use permitted, no hard-stop pauses, spend management.
-- **Neon PostgreSQL (Database)**:
-  - *Free ($0/mo)*: 100 CU-hours/mo, 1 GB storage/project, 5 GB egress, auto-suspends after 5 min inactivity (cold-start risk), up to 10,000 pooled connections.
-  - *Launch ($0.106/CU-hr, $0.35/GB-mo)*: Autoscales up to 16 CU (64 GB RAM), no monthly base fee, read replicas & PITR available.
-- **Cloudflare R2 (Private Evidence Storage)**:
-  - *Free Tier ($0/mo)*: 10 GB-month storage, 1M Class A ops (writes), 10M Class B ops (reads), **$0.00 egress**.
-  - *Paid*: $0.015–$0.0185/GB-mo storage, $4.50/M Class A, $0.36/M Class B, $0.00 egress.
-- **Upstash Redis (Shared Cache & Emergency State)**:
-  - *Free ($0/mo)*: 250 MB, 500K commands/mo, 10 GB bandwidth, 10K cmd/s.
-  - *PAYG / Fixed 250MB ($10/mo)*: $0.20/100K commands (or flat $10/mo with 50 GB bandwidth).
+**Verified Against Official Provider Documentation · Maximum Expenditure: ₹0 · Credit/Debit Card Required: None**
 
-## 2. Deployment Configurations
-| Configuration | Components | Estimated Competition-Month Cost | Headroom & Risk |
-| :--- | :--- | :--- | :--- |
-| **Lowest-Cost Feasible** | Vercel Hobby + Neon Free (warmed) + R2 Free + Upstash Free + 1x VM | ~$5–$10/mo (VM only) | Risk: Neon 5-min auto-suspend cold starts & Vercel hard cap. |
-| **Recommended Reliability-Focused** | Vercel Pro ($20) + Neon Launch (~$15–$25) + R2 Free ($0) + Upstash PAYG/Fixed ($10) + 2x Always-On Backend VMs ($24–$40) | **~$69–$95 / competition month** | High headroom for 500+ active teams, zero cold starts, 2-instance backend HA. |
+## 1. Selected 100% Card-Free ₹0 Cloud Stack
 
-*Note: No billable cloud resources have been provisioned; organizer approval is required before provisioning.*
+| Layer | Provider & Plan | Monthly Cost | Key Free Allowances | Expected Event Usage | Card / Overage / Operational Notes |
+|---|---|---|---|---|---|
+| **Frontend** | **Cloudflare Pages Free** | **₹0** | Unlimited static bandwidth & requests; 500 builds/mo; 20,000 files; institutional/commercial use allowed | ~50 MB static assets + 5–10 builds | No card required; SPA fallback via `public/_redirects` |
+| **Backend Compute (Primary)** | **Railway Free** *(or **Render Free** fallback)* | **₹0** | Railway Free: 1 vCPU, 0.5 GB (500 MB) RAM, $5 trial / $1/mo free credit<br>Render Free: 512 MB RAM, `<1 vCPU`, 750 hrs/mo | 1x NestJS API container (`--max-old-space-size=384`) | No card required; single-instance free compute sleeps on idle (keep warm via `/api/v1/health/live` during event); **must be load-tested in cloud before claiming 500-user capacity** |
+| **Primary Database** | **Neon PostgreSQL Free** | **₹0** | 100 CU-hrs/mo, up to 2 CU (2 vCPU / 8 GB RAM), 1 GB storage, 10,000 pooled conns, 5 GB egress | ~8–12 CU-hrs (cloud tests + 60m live), ~60 MB storage, ~0.5 GB egress | No card required; auto-suspends after 5m idle (300–800ms cold start); hard-stops if 100 CU-hrs exceeded (no auto-charge) |
+| **Recovery DB & Private Evidence Storage** | **Supabase Free** | **₹0** | 500 MB PostgreSQL DB + 1 GB File Storage + 5 GB uncached egress + 5 GB cached egress; S3-compatible endpoint | ~36–180 MB private evidence objects + recovery `pg_dump` target | No card required; auto-pauses after 7d inactivity; S3 path-style compatible with `S3StorageService` |
+| **Shared Control Cache** | **Upstash Redis Free** | **₹0** | 250 MB storage, 500,000 commands/mo, 10 GB bandwidth/mo | `<1,000` commands/mo with `REDIS_CACHE_MODE=control-only` + `THROTTLE_STORAGE=memory` | No card required; `control-only` mode reserves Upstash for emergency maintenance state so 500-user read caching & throttling never exhaust the 500K/mo cap |
+
+## 2. Rejected / Excluded Options
+- **Oracle Cloud Always Free**: Excluded per mandatory no-card, no-Oracle Cloud constraint.
+- **Cloudflare R2**: Excluded where card verification is required for R2 activation; replaced by **Supabase Storage Free** (S3-compatible, no card required).
+- **Vercel Hobby**: Prohibited for institutional/non-personal events under Vercel Hobby terms. Replaced by **Cloudflare Pages Free**.
+- **Neon Launch / Render Paid / Railway Pro / Upstash Pay-As-You-Go**: Excluded under strict ₹0 budget constraint.
+
+## 3. Cloud Capacity & Honest Verification Status
+- Local verification passed (`62/62` tests, `0` high/critical production npm advisories, local 500-user burst test prior to UI polish).
+- **Cloud 500-user capacity is NOT yet verified**: 512 MB RAM / single-instance free compute on Railway Free / Render Free must be measured under progressive 100 -> 250 -> 500 user cloud load tests after provisioning.

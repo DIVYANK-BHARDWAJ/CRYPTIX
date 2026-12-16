@@ -26,11 +26,13 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#090b10] p-6">
-          <div className="w-full max-w-md rounded-lg border border-red-500/30 bg-[#11151d] p-6 text-center">
-            <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-red-400" />
-            <h2 className="text-lg font-semibold text-slate-100">Terminal Fault</h2>
-            <p className="mt-2 text-sm text-slate-400">{this.state.message}</p>
+        <div className="obsidian-grid-bg flex min-h-screen items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-lg border border-[#E05252]/40 bg-[#111111] p-6 text-center shadow-xl">
+            <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-[#E05252]" />
+            <h2 className="font-display text-lg font-semibold text-[#F4F1E8]">
+              Interface Fault Detected
+            </h2>
+            <p className="mt-2 text-sm text-[#A5A5A5]">{this.state.message}</p>
             <Button
               className="mt-5"
               variant="secondary"

@@ -53,16 +53,16 @@ export function EvidenceResourceCard({ resource }: { resource: ClueResourceMetaD
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-[#253142] bg-[#080C14] p-3">
+    <div className="group flex min-w-0 items-center justify-between gap-3 overflow-hidden rounded-md border border-[#30343B] bg-[#080808] p-3.5 transition-colors duration-150 hover:border-[#40351F] hover:bg-[#111111]">
       <div className="flex min-w-0 items-center gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[#253142] bg-[#111B2A] text-[#22D3EE]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#40351F] bg-[#1B1B1B] text-[#E5B94E]">
           <Icon className="h-4 w-4" />
         </div>
         <div className="min-w-0">
-          <div className="truncate text-sm font-medium text-[#E2E8F0]">
+          <div className="truncate text-sm font-medium text-[#F4F1E8]">
             {resource.originalFileName ?? resource.displayName}
           </div>
-          <div className="font-mono text-[11px] text-[#94A3B8]">
+          <div className="mt-0.5 font-mono text-[11px] text-[#A5A5A5]">
             {resource.mimeType.includes('spreadsheet') ? 'XLSX' : resource.mimeType.split('/')[1]?.toUpperCase() ?? resource.mimeType}{' '}
             · {formatBytes(resource.fileSizeBytes)}
           </div>

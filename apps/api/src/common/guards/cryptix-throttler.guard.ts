@@ -10,18 +10,23 @@ import {
   ADMIN_SESSION_COOKIE,
   SessionService,
   TEAM_SESSION_COOKIE,
+  ValidatedAdminSession,
+  ValidatedTeamSession,
 } from '../../auth/session.service';
 
 interface AuthenticatedRequest extends Request {
   team?: { id: string };
   admin?: { id: string };
+  __validatedTeamSession?: ValidatedTeamSession;
+  __validatedAdminSession?: ValidatedAdminSession;
 }
 
 /**
- * Tracks rate limits by validated team/admin identity so 200+ participants
- * sharing a college Wi-Fi NAT IP never throttle one another, while forged or
- * arbitrary session cookies fall back to IP tracking (preventing bucket-evasion
- * or unbounded memory growth).
+ * Tracks rate limits by validated team/admin identity so 500+ participants
+ * sharing a college Wi-Fi NAT IP never throttle one another.
+ * For login endpoints, keys by (clientIp, normalizedTeamCode/username) so
+ * distinct teams behind the same NAT IP never starve each other while
+ * brute-force attempts against any target credential remain strictly limited.
  */
 @Injectable()
 export class CryptixThrottlerGuard extends ThrottlerGuard {
@@ -48,6 +53,7 @@ export class CryptixThrottlerGuard extends ThrottlerGuard {
     if (teamCookie) {
       const validated = await this.sessionService.validateTeamSession(teamCookie);
       if (validated) {
+        typedReq.__validatedTeamSession = validated;
         return `team:${validated.team.id}`;
       }
     }
@@ -56,10 +62,35 @@ export class CryptixThrottlerGuard extends ThrottlerGuard {
     if (adminCookie) {
       const validated = await this.sessionService.validateAdminSession(adminCookie);
       if (validated) {
+        typedReq.__validatedAdminSession = validated;
         return `admin:${validated.admin.id}`;
       }
     }
 
-    return `ip:${typedReq.ip ?? 'unknown'}`;
+    const ip = typedReq.ip ?? 'unknown';
+    const path = typedReq.path ?? typedReq.originalUrl ?? '';
+    const body = typedReq.body as Record<string, unknown> | undefined;
+
+    if (
+      typedReq.method === 'POST' &&
+      path.includes('/auth/team/login') &&
+      typeof body?.teamCode === 'string' &&
+      body.teamCode.trim().length > 0
+    ) {
+      const normalizedCode = body.teamCode.trim().toUpperCase().slice(0, 64);
+      return `login:team:${ip}:${normalizedCode}`;
+    }
+
+    if (
+      typedReq.method === 'POST' &&
+      path.includes('/auth/admin/login') &&
+      typeof body?.username === 'string' &&
+      body.username.trim().length > 0
+    ) {
+      const normalizedUser = body.username.trim().toLowerCase().slice(0, 64);
+      return `login:admin:${ip}:${normalizedUser}`;
+    }
+
+    return `ip:${ip}`;
   }
 }

@@ -21,13 +21,13 @@ export function AdminSubmissionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[#E2E8F0]">Submission History</h1>
-        <p className="text-sm text-[#94A3B8]">
+        <h1 className="text-2xl font-bold text-[#F4F1E8]">Submission History</h1>
+        <p className="text-sm text-[#A5A5A5]">
           Read-only audit of all accepted gameplay submissions.
         </p>
       </div>
 
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">
             Submissions ({data?.total ?? 0})
@@ -38,7 +38,7 @@ export function AdminSubmissionsPage() {
               setCorrectFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded border border-[#253142] bg-[#080C14] px-2.5 py-1.5 font-mono text-xs text-[#E2E8F0]"
+            className="rounded border border-[#30343B] bg-[#080808] px-2.5 py-1.5 font-mono text-xs text-[#F4F1E8]"
           >
             <option value="">All Results</option>
             <option value="true">Correct Only</option>
@@ -49,12 +49,12 @@ export function AdminSubmissionsPage() {
           {isLoading ? (
             <LoadingState label="Loading submission history..." />
           ) : !data?.items.length ? (
-            <p className="py-8 text-center text-sm text-[#94A3B8]">No submissions recorded.</p>
+            <p className="py-8 text-center text-sm text-[#A5A5A5]">No submissions recorded.</p>
           ) : (
             <div className="space-y-4">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#253142] font-mono uppercase text-[#94A3B8]">
+                  <thead className="border-b border-[#30343B] font-mono uppercase text-[#A5A5A5]">
                     <tr>
                       <th className="py-2 pr-3">Team</th>
                       <th className="py-2 pr-3">Clue</th>
@@ -65,25 +65,25 @@ export function AdminSubmissionsPage() {
                       <th className="py-2">Timestamp (IST)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#253142]/60">
+                  <tbody className="divide-y divide-[#30343B]/60">
                     {data.items.map((s) => (
-                      <tr key={s.id} className="hover:bg-[#0D1420]">
+                      <tr key={s.id} className="hover:bg-[#111111]">
                         <td className="py-2 pr-3">
-                          <div className="text-[#E2E8F0]">{s.teamName}</div>
-                          <div className="font-mono text-[11px] text-[#94A3B8]">{s.teamCode}</div>
+                          <div className="text-[#F4F1E8]">{s.teamName}</div>
+                          <div className="font-mono text-[11px] text-[#A5A5A5]">{s.teamCode}</div>
                         </td>
                         <td className="py-2 pr-3 font-mono">#{s.clueOrder}</td>
-                        <td className="py-2 pr-3 font-mono text-[#E2E8F0]">{s.submittedAnswer}</td>
+                        <td className="py-2 pr-3 font-mono text-[#F4F1E8]">{s.submittedAnswer}</td>
                         <td className="py-2 pr-3">
                           <Badge variant={s.isCorrect ? 'success' : 'danger'}>
                             {s.isCorrect ? 'CORRECT' : 'INCORRECT'}
                           </Badge>
                         </td>
-                        <td className="py-2 pr-3 font-mono text-[#22D3EE]">{s.awardedPoints}</td>
-                        <td className="py-2 pr-3 font-mono text-[#94A3B8]">
+                        <td className="py-2 pr-3 font-mono text-[#E5B94E]">{s.awardedPoints}</td>
+                        <td className="py-2 pr-3 font-mono text-[#A5A5A5]">
                           {formatElapsedMs(s.elapsedMilliseconds)}
                         </td>
-                        <td className="py-2 font-mono text-[11px] text-[#94A3B8]">
+                        <td className="py-2 font-mono text-[11px] text-[#A5A5A5]">
                           {formatIstTimestamp(s.submittedAt)}
                         </td>
                       </tr>
@@ -92,7 +92,7 @@ export function AdminSubmissionsPage() {
                 </table>
               </div>
 
-              <div className="flex items-center justify-between pt-2 text-xs text-[#94A3B8]">
+              <div className="flex items-center justify-between pt-2 text-xs text-[#A5A5A5]">
                 <span>Page {data.page}</span>
                 <div className="flex gap-2">
                   <Button

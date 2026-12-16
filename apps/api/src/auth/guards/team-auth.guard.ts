@@ -14,6 +14,7 @@ const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export interface TeamAuthenticatedRequest extends Request {
   team?: ValidatedTeamSession['team'];
   teamSessionId?: string;
+  __validatedTeamSession?: ValidatedTeamSession;
 }
 
 @Injectable()
@@ -32,7 +33,8 @@ export class TeamAuthGuard implements CanActivate {
       );
     }
 
-    const validated = await this.sessionService.validateTeamSession(rawToken);
+    const validated =
+      req.__validatedTeamSession ?? (await this.sessionService.validateTeamSession(rawToken));
     if (!validated) {
       throw new CryptixHttpException(
         CRYPTIX_ERROR_CODES.UNAUTHENTICATED,

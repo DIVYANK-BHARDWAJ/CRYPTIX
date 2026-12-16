@@ -77,7 +77,7 @@ test.describe('CRYPTIX Master Prompt 04 Complete Browser Rehearsal', () => {
 
     // 1. Capture Landing Page
     await teamPage.goto('/');
-    await expect(teamPage.getByText('Every piece of evidence tells a story.')).toBeVisible();
+    await expect(teamPage.getByText('The truth is hidden in the evidence.')).toBeVisible();
     await teamPage.screenshot({ path: path.join(SCREENSHOT_DIR, '01-landing.png'), fullPage: true });
 
     // 2. Admin login & create 10-challenge event
@@ -97,7 +97,7 @@ test.describe('CRYPTIX Master Prompt 04 Complete Browser Rehearsal', () => {
     const eventId = adminPage.url().split('/events/')[1].split('/')[0];
 
     // 3. Import 2 teams via CSV
-    await adminPage.getByRole('link', { name: 'Teams' }).click();
+    await adminPage.goto(`/admin/events/${eventId}/teams`);
     await adminPage.getByRole('button', { name: /Bulk CSV Import/i }).click();
     const runTag = Date.now().toString().slice(-5);
     const rehCode1 = `REH-${runTag}-1`;
@@ -185,7 +185,7 @@ test.describe('CRYPTIX Master Prompt 04 Complete Browser Rehearsal', () => {
     await teamPage.getByRole('button', { name: /Authenticate Team/i }).click();
 
     await expect(teamPage).toHaveURL(/\/play\/lobby$/);
-    await expect(teamPage.getByText('Investigation Staging Lobby')).toBeVisible();
+    await expect(teamPage.getByText('Investigation Briefing Room')).toBeVisible();
     await teamPage.screenshot({ path: path.join(SCREENSHOT_DIR, '03-waiting-lobby.png'), fullPage: true });
 
     // 7. Admin starts competition -> Participant auto-transitions to /play/investigation
@@ -200,18 +200,18 @@ test.describe('CRYPTIX Master Prompt 04 Complete Browser Rehearsal', () => {
     });
 
     // 8. Wrong answer then correct answer
-    await teamPage.getByLabel(/Submit Decoded Answer/i).fill('wrong-guess');
+    await teamPage.getByLabel(/Submit Your Findings/i).fill('wrong-guess');
     await teamPage.getByRole('button', { name: /Submit Investigation/i }).click();
-    await expect(teamPage.getByText(/Investigation could not be verified/i)).toBeVisible();
+    await expect(teamPage.getByText(/Findings could not be verified/i)).toBeVisible();
     await teamPage.screenshot({
       path: path.join(SCREENSHOT_DIR, '05-incorrect-feedback.png'),
       fullPage: true,
     });
 
     await teamPage.waitForTimeout(3100);
-    await teamPage.getByLabel(/Submit Decoded Answer/i).fill('token-1');
+    await teamPage.getByLabel(/Submit Your Findings/i).fill('token-1');
     await teamPage.getByRole('button', { name: /Submit Investigation/i }).click();
-    await expect(teamPage.getByText(/Evidence verified/i)).toBeVisible();
+    await expect(teamPage.getByText(/Findings verified/i)).toBeVisible();
     await expect(teamPage.getByText('Rehearsal Dossier 02')).toBeVisible();
     await teamPage.screenshot({
       path: path.join(SCREENSHOT_DIR, '06-correct-feedback.png'),
@@ -255,7 +255,7 @@ test.describe('CRYPTIX Master Prompt 04 Complete Browser Rehearsal', () => {
     // 10. Solve remaining clues 2..10
     for (let i = 2; i <= 10; i++) {
       await expect(teamPage.getByText(`Rehearsal Dossier ${String(i).padStart(2, '0')}`)).toBeVisible();
-      await teamPage.getByLabel(/Submit Decoded Answer/i).fill(`token-${i}`);
+      await teamPage.getByLabel(/Submit Your Findings/i).fill(`token-${i}`);
       await teamPage.getByRole('button', { name: /Submit Investigation/i }).click();
     }
 

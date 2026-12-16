@@ -1,17 +1,18 @@
-# CRYPTIX — Final Acceptance Report (Master Prompt 06)
+# CRYPTIX — Final Acceptance Report (Master Prompt 06.1)
 
 ## 1. Local & Engineering Verification Summary
-- **Security Remediation**: Resolved all 16 production dependency advisories (0 high, 0 critical, 0 moderate remaining under `npm audit --omit=dev --audit-level=high`).
-- **HA & Caching**: Implemented `SharedCacheService` (Redis RESP2 + stampede-protected bounded fallback), `Argon2LimiterService`, `MetricsService`, `MaintenanceGuard`, `apps/api/Dockerfile`, `apps/web/Dockerfile`, `deploy/nginx-lb.conf`, and `docker-compose.ha.yml`.
-- **Frontend Optimization**: Route-level lazy loading reduced main bundle to `353.15 kB` (`107.68 kB` gzip).
-- **Backup & Restore**: Verified `pg_dump` -> isolated `cryptix_restore_verify` restoration with exact integrity tuple match (`50|85|156|15600|15600`).
-- **Content Audit**: Verified 4,000 generated V4 files (`35,928,780` bytes total across 500 JSON, 2,000 PDF, 500 PNG, 1,000 XLSX; 0 audio files).
+- **Dependency & Security Remediation**: Verified `@nestjs/common@12.7.0`, `@nestjs/core@12.7.0`, `zod@4.6.7`, `csv-parse@7.0.3`, `ioredis`; `npm audit --omit=dev --audit-level=high` returned **0 vulnerabilities**.
+- **Rate-Limit & Shared-IP NAT Remediation**: Configured `app.set('trust proxy', 1)`, `RedisThrottlerStorage`, per-request session reuse in `CryptixThrottlerGuard`, `(ip, teamCode)` login tracking, and `3000/min` on cached `/event/status`. Verified **500 distinct teams behind 1 shared NAT IP** with **0 rate-limited legitimate requests** and **6 blocked brute-force abuse attempts** on a single `teamCode`.
+- **Endpoint Optimization**: Optimized `CluesController.getCurrentClue` (`631.70 ms` → **`82.11 ms` p95**), `LeaderboardService.getAdminLeaderboard` (`2500ms` coalesced cache, `60.74 ms` p95), and `POST /clues/answer` (`399.40 ms` p95).
+- **Shared Cache & Durable Emergency Recovery**: Replaced custom RESP2 parser with `ioredis` (`TLS`/`rediss://` + `INCR/PEXPIRE` Lua) and added `EventStateService.reconcileMaintenanceOutage` to durably record `EventPause` intervals and extend `Event.endsAt`.
+- **500-Team V4 Content Generation**: Generated `500` teams, `5,000` challenge variants, `20,000` evidence resources, `500` unique team answer vectors (`179,643,779` bytes) in `215.489s` with `0` verification failures.
+- **Zero-Cost Cloud Stack (₹0)**: Cloudflare Pages Free + Oracle Cloud Always Free (2x Ampere A1 + 2x AMD Micro) + Neon PostgreSQL Free (Primary + DR) + Cloudflare R2 Free + OCI Object Storage Always Free.
 
 ## 2. Acceptance Gate Status
-- **Locally Verified**: Unit tests, PostgreSQL + MinIO E2E tests, Playwright browser rehearsals, backup/restore verification, 0 production dependency advisories, 2-instance local concurrent burst test (0 server errors, 0 integrity mismatches).
-- **Untested / Blocked for Public Production GO**:
-  1. Cloud staging deployment (Neon Launch, Cloudflare R2, Upstash Redis, Vercel Pro, 2x always-on backend VMs) — requires organizer approval & credentials.
-  2. 120-minute 500-user endurance test on cloud staging (local burst p95 at 500 VUs was `2,587 ms` on single-host Docker Postgres).
-  3. Human competition pilot & external AI adversarial pilot.
+- **Locally Verified**: Unit tests, PostgreSQL + MinIO E2E tests, all 3 Playwright browser tests, 500-team V4 content generation, 500-team shared-IP endpoint profiling, 100–1,000 VU local burst tests, local fault-injection & durable maintenance timer recovery, backup/restore verification, and 0 production dependency advisories.
+- **Untested / Blocked (Requires Organizer Free Cloud Provisioning & Credentials)**:
+  1. Provisioning of the ₹0 cloud staging stack (Cloudflare Pages, OCI Always Free VMs, Neon Free Primary + DR, Cloudflare R2, OCI Object Storage).
+  2. Mandatory 120-minute 500-user cloud endurance test & cloud fault-injection suite.
+  3. Cloud backup/restore verification & human/adversarial pilot.
 
-**Recommendation**: **GO for Organizer Staging Provisioning**; **NO-GO for Public Competition Launch** until cloud staging 120-minute 500-user k6 endurance & fault-injection tests pass.
+**Recommendation**: **GO for ₹0 Cloud Staging Provisioning**; **NO-GO for Public Competition Launch** until the 120-minute 500-user cloud endurance and fault-injection tests pass on provisioned staging.

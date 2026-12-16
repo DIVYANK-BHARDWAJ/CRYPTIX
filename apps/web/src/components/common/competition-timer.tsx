@@ -63,18 +63,20 @@ export function CompetitionTimer({
     };
   }, [onResyncNeeded]);
 
-  const isLowTime = eventStatus === 'LIVE' && displayMs > 0 && displayMs <= 5 * 60 * 1000;
+  const isCriticalTime = eventStatus === 'LIVE' && displayMs > 0 && displayMs <= 3 * 60 * 1000;
+  const isApproachingTime =
+    eventStatus === 'LIVE' && displayMs > 3 * 60 * 1000 && displayMs <= 10 * 60 * 1000;
   const isPaused = eventStatus === 'PAUSED';
 
   return (
     <div
       className={cn(
-        'flex items-center gap-2 rounded-md border px-3 py-1.5 font-mono text-xs',
-        isPaused
-          ? 'border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]'
-          : isLowTime
-            ? 'border-[#EF4444]/50 bg-[#EF4444]/10 text-[#EF4444]'
-            : 'border-[#253142] bg-[#0D1420] text-[#E2E8F0]',
+        'flex items-center gap-2 rounded-md border px-3 py-1.5 font-mono text-xs tabular-nums transition-colors',
+        isPaused || isApproachingTime
+          ? 'border-[#F0A93B]/45 bg-[#F0A93B]/10 text-[#F0A93B]'
+          : isCriticalTime
+            ? 'border-[#E05252]/55 bg-[#E05252]/12 text-[#E05252]'
+            : 'border-[#40351F] bg-[#111111] text-[#E5B94E]',
       )}
       aria-label="Competition countdown timer"
     >

@@ -1,17 +1,38 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
 @import "./tokens.css";
 
 @layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--cryptix-bg-absolute);
+  }
+
   body {
-    background-color: var(--cryptix-bg-primary);
+    background-color: var(--cryptix-bg-absolute);
     color: var(--cryptix-text-primary);
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Inter Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   }
 
   code,
   pre,
   .font-mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cryptix-gold-imperial);
+    outline-offset: 2px;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -21,6 +42,23 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
+}
+
+.obsidian-grid-bg {
+  background-color: #000000;
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(229, 185, 78, 0.075) 0%, transparent 70%),
+    linear-gradient(to right, rgba(229, 185, 78, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(229, 185, 78, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+.obsidian-classified-card {
+  position: relative;
+  background-color: #111111;
+  border: 1px solid #40351f;
+  box-shadow: var(--cryptix-shadow-card);
 }

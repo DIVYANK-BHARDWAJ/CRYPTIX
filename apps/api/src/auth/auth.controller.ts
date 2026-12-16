@@ -69,7 +69,15 @@ export class AuthController {
   @Get('team/me')
   @UseGuards(TeamAuthGuard)
   @ApiOperation({ summary: 'Get authenticated team profile' })
-  teamMe(@CurrentTeam() team: ValidatedTeamSession['team']): TeamMeResponse {
+  teamMe(
+    @CurrentTeam() team: ValidatedTeamSession['team'],
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): TeamMeResponse {
+    this.sessionService.attachCsrfHeaderForToken(
+      res,
+      req.cookies?.[TEAM_SESSION_COOKIE] as string | undefined,
+    );
     return this.authService.toTeamMeResponse(team);
   }
 
@@ -118,7 +126,15 @@ export class AuthController {
   @Get('admin/me')
   @UseGuards(AdminAuthGuard)
   @ApiOperation({ summary: 'Get authenticated administrator profile' })
-  adminMe(@CurrentAdmin() admin: ValidatedAdminSession['admin']): AdminMeResponse {
+  adminMe(
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): AdminMeResponse {
+    this.sessionService.attachCsrfHeaderForToken(
+      res,
+      req.cookies?.[ADMIN_SESSION_COOKIE] as string | undefined,
+    );
     return this.authService.toAdminMeResponse(admin);
   }
 }

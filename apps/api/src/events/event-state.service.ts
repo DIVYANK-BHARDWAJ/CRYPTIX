@@ -646,4 +646,95 @@ export class EventStateService {
 
     return finalizedCount;
   }
+
+  /**
+   * Durably records emergency maintenance outage intervals in PostgreSQL so
+   * competition deadlines are fairly restored across database/cache restarts.
+   */
+  async reconcileMaintenanceOutage(params: {
+    enabled: boolean;
+    outageStartedAt?: Date;
+    adminId: string;
+    reason?: string;
+    correlationId?: string;
+  }): Promise<{ eventId: string | null; action: 'PAUSED' | 'RESUMED' | 'EXTENDED' | 'NONE'; restoredMs: number }> {
+    const now = new Date();
+    const activeEvent = await this.prisma.event.findFirst({
+      where: { status: { in: [EventStatus.LIVE, EventStatus.PAUSED] } },
+      select: { id: true, status: true },
+    });
+    if (!activeEvent) {
+      return { eventId: null, action: 'NONE', restoredMs: 0 };
+    }
+
+    if (params.enabled) {
+      if (activeEvent.status === EventStatus.LIVE) {
+        await this.pauseEvent(
+          activeEvent.id,
+          params.adminId,
+          params.reason ?? 'Emergency maintenance recovery',
+          params.correlationId,
+        );
+        return { eventId: activeEvent.id, action: 'PAUSED', restoredMs: 0 };
+      }
+      return { eventId: activeEvent.id, action: 'NONE', restoredMs: 0 };
+    }
+
+    if (activeEvent.status === EventStatus.PAUSED) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${activeEvent.id}::uuid FOR UPDATE`;
+        const ev = await tx.event.findUnique({ where: { id: activeEvent.id } });
+        if (!ev || ev.status !== EventStatus.PAUSED || !ev.pausedAt || !ev.endsAt) return;
+        const pauseDurationMs = Math.max(0, now.getTime() - ev.pausedAt.getTime());
+        await tx.event.update({
+          where: { id: ev.id },
+          data: {
+            status: EventStatus.LIVE,
+            pausedAt: null,
+            endsAt: new Date(ev.endsAt.getTime() + pauseDurationMs),
+            totalPausedMilliseconds: ev.totalPausedMilliseconds + pauseDurationMs,
+            version: { increment: 1 },
+          },
+        });
+        await tx.eventPause.updateMany({
+          where: { eventId: ev.id, resumedAt: null },
+          data: { resumedAt: now, resumedBy: params.adminId },
+        });
+      });
+      return { eventId: activeEvent.id, action: 'RESUMED', restoredMs: 0 };
+    }
+
+    // DB was unreachable during outage start, so event remained LIVE; credit outage duration now.
+    if (activeEvent.status === EventStatus.LIVE && params.outageStartedAt) {
+      const outageMs = Math.max(0, now.getTime() - params.outageStartedAt.getTime());
+      if (outageMs > 0) {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${activeEvent.id}::uuid FOR UPDATE`;
+          const ev = await tx.event.findUnique({ where: { id: activeEvent.id } });
+          if (!ev || ev.status !== EventStatus.LIVE || !ev.endsAt) return;
+          await tx.eventPause.create({
+            data: {
+              eventId: ev.id,
+              pausedAt: params.outageStartedAt!,
+              resumedAt: now,
+              pausedBy: params.adminId,
+              resumedBy: params.adminId,
+              reason: params.reason ?? 'Durable outage recovery reconciliation',
+            },
+          });
+          await tx.event.update({
+            where: { id: ev.id },
+            data: {
+              endsAt: new Date(ev.endsAt.getTime() + outageMs),
+              totalPausedMilliseconds: ev.totalPausedMilliseconds + outageMs,
+              version: { increment: 1 },
+            },
+          });
+        });
+        return { eventId: activeEvent.id, action: 'EXTENDED', restoredMs: outageMs };
+      }
+    }
+
+    return { eventId: activeEvent.id, action: 'NONE', restoredMs: 0 };
+  }
 }

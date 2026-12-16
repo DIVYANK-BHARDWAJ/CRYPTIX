@@ -179,7 +179,9 @@ export class ResultFinalizationService {
           },
         });
 
-        return this.toSummaryDto(eventResult);
+        const dto = this.toSummaryDto(eventResult);
+        await this.leaderboardService.invalidateEventLeaderboard(eventId);
+        return dto;
       });
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -257,7 +259,9 @@ export class ResultFinalizationService {
         },
       });
 
-      return this.toSummaryDto(updated);
+      const dto = this.toSummaryDto(updated);
+      await this.leaderboardService.invalidateEventLeaderboard(eventId);
+      return dto;
     });
   }
 

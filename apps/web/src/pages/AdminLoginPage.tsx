@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Shield } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { LoadingState } from '@/components/common/loading-state';
+import { CryptixLogo } from '@/components/common/cryptix-logo';
 import { useAdminLogin, useAdminMe } from '@/hooks/use-auth';
 import { ApiClientError } from '@/lib/api-client';
 
@@ -35,12 +37,19 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md py-8">
-      <Card>
+    <div className="mx-auto max-w-md space-y-6 py-8">
+      <div className="flex justify-center">
+        <CryptixLogo variant="admin" size="md" />
+      </div>
+
+      <Card className="obsidian-classified-card">
         <CardHeader>
-          <Badge variant="blue" className="w-fit">PRIVILEGED ACCESS</Badge>
-          <CardTitle className="mt-2 flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-blue-400" />
+          <div className="flex items-center justify-between">
+            <Badge variant="default">RESTRICTED COMMAND ACCESS</Badge>
+            <Shield className="h-4 w-4 text-[#E5B94E]" />
+          </div>
+          <CardTitle className="mt-2 flex items-center gap-2 text-xl">
+            <KeyRound className="h-4 w-4 text-[#E5B94E]" />
             Administrator Sign-In
           </CardTitle>
           <CardDescription>
@@ -50,41 +59,44 @@ export function AdminLoginPage() {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block font-mono text-xs uppercase text-slate-400">
+              <label className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#A5A5A5]">
                 Username
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="dev_superadmin"
-                className="w-full rounded-md border border-[#232a38] bg-[#090b10] px-3 py-2 font-mono text-sm text-slate-100 focus:border-blue-500 focus:outline-none"
+                className="font-mono"
               />
             </div>
             <div>
-              <label className="mb-1.5 block font-mono text-xs uppercase text-slate-400">
+              <label className="mb-1.5 block font-mono text-xs uppercase tracking-wider text-[#A5A5A5]">
                 Password
               </label>
-              <input
+              <Input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full rounded-md border border-[#232a38] bg-[#090b10] px-3 py-2 font-mono text-sm text-slate-100 focus:border-blue-500 focus:outline-none"
+                className="font-mono"
               />
             </div>
 
             {loginMutation.isError && (
-              <div className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+              <div
+                role="alert"
+                className="rounded-md border border-[#E05252]/40 bg-[#E05252]/10 px-3.5 py-2.5 text-xs text-[#E05252]"
+              >
                 {loginMutation.error instanceof ApiClientError
                   ? loginMutation.error.message
                   : 'Administrator authentication failed'}
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
+            <Button type="submit" size="lg" className="w-full" disabled={loginMutation.isPending}>
               {loginMutation.isPending ? 'Verifying...' : 'Sign In to Command Console'}
             </Button>
           </form>

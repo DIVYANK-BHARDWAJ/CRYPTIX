@@ -24,6 +24,7 @@ export interface ValidatedTeamSession {
     score: number;
     startedAt: Date | null;
     completedAt: Date | null;
+    solvedCount?: number;
   };
 }
 
@@ -42,6 +43,8 @@ export class SessionService {
   private readonly sessionSecret: string;
   private readonly sessionTtlMs: number;
   private readonly isProduction: boolean;
+  private readonly cookieSameSite: 'lax' | 'none';
+  private readonly cookieSecure: boolean;
   private readonly frontendOrigin: string;
 
   constructor(
@@ -52,6 +55,8 @@ export class SessionService {
     const ttlHours = this.configService.get('SESSION_TTL_HOURS', { infer: true });
     this.sessionTtlMs = ttlHours * 60 * 60 * 1000;
     this.isProduction = this.configService.get('NODE_ENV', { infer: true }) === 'production';
+    this.cookieSameSite = this.configService.get('COOKIE_SAME_SITE', { infer: true });
+    this.cookieSecure = this.isProduction || this.cookieSameSite === 'none';
     this.frontendOrigin = new URL(
       this.configService.get('FRONTEND_URL', { infer: true }),
     ).origin;
@@ -170,6 +175,7 @@ export class SessionService {
             score: true,
             startedAt: true,
             completedAt: true,
+            _count: { select: { solves: true } },
           },
         },
       },
@@ -185,9 +191,13 @@ export class SessionService {
       return null;
     }
 
+    const { _count, ...teamFields } = session.team;
     return {
       sessionId: session.id,
-      team: session.team,
+      team: {
+        ...teamFields,
+        solvedCount: _count.solves,
+      },
     };
   }
 
@@ -262,8 +272,8 @@ export class SessionService {
   ): void {
     res.cookie(cookieName, rawToken, {
       httpOnly: true,
-      secure: this.isProduction,
-      sameSite: 'lax',
+      secure: this.cookieSecure,
+      sameSite: this.cookieSameSite,
       path: '/api/v1',
       expires: expiresAt,
     });
@@ -273,11 +283,21 @@ export class SessionService {
 
     res.cookie(csrfCookieName, csrfToken, {
       httpOnly: false,
-      secure: this.isProduction,
-      sameSite: 'lax',
+      secure: this.cookieSecure,
+      sameSite: this.cookieSameSite,
       path: '/',
       expires: expiresAt,
     });
+
+    // Expose CSRF token in response header so cross-origin SPA deployments (e.g. Cloudflare Pages -> Render/Railway)
+    // can supply X-CSRF-Token when document.cookie cannot read third-party cookies.
+    res.setHeader('X-CSRF-Token', csrfToken);
+  }
+
+  attachCsrfHeaderForToken(res: Response, rawSessionToken?: string): void {
+    if (!rawSessionToken) return;
+    const csrfToken = this.deriveCsrfToken(this.hashToken(rawSessionToken));
+    res.setHeader('X-CSRF-Token', csrfToken);
   }
 
   clearSessionCookie(
@@ -286,8 +306,8 @@ export class SessionService {
   ): void {
     res.clearCookie(cookieName, {
       httpOnly: true,
-      secure: this.isProduction,
-      sameSite: 'lax',
+      secure: this.cookieSecure,
+      sameSite: this.cookieSameSite,
       path: '/api/v1',
     });
 
@@ -296,8 +316,8 @@ export class SessionService {
 
     res.clearCookie(csrfCookieName, {
       httpOnly: false,
-      secure: this.isProduction,
-      sameSite: 'lax',
+      secure: this.cookieSecure,
+      sameSite: this.cookieSameSite,
       path: '/',
     });
   }

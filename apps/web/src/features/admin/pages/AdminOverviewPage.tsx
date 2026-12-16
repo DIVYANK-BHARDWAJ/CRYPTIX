@@ -19,7 +19,7 @@ export function AdminOverviewPage() {
 
   if (!activeEvent) {
     return (
-      <Card className="border-[#253142] bg-[#111B2A]">
+      <Card className="border-[#30343B] bg-[#111111]">
         <CardHeader>
           <CardTitle>No Competition Selected</CardTitle>
           <CardDescription>
@@ -46,12 +46,12 @@ export function AdminOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#253142] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#30343B] pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#E2E8F0]">
+          <h1 className="text-2xl font-bold tracking-tight text-[#F4F1E8]">
             {data?.event.name ?? activeEvent.name}
           </h1>
-          <p className="mt-1 font-mono text-xs text-[#94A3B8]">
+          <p className="mt-1 font-mono text-xs text-[#A5A5A5]">
             Last refreshed:{' '}
             {dataUpdatedAt ? formatIstTimestamp(new Date(dataUpdatedAt).toISOString()) : '—'}
           </p>
@@ -73,7 +73,7 @@ export function AdminOverviewPage() {
       </div>
 
       {isError && (
-        <div className="flex items-center gap-2 rounded border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-2.5 text-xs text-[#F59E0B]">
+        <div className="flex items-center gap-2 rounded border border-[#F0A93B]/40 bg-[#F0A93B]/10 px-4 py-2.5 text-xs text-[#F0A93B]">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>
             Dashboard polling failed. Displaying last verified snapshot — verify network or API status.
@@ -84,33 +84,33 @@ export function AdminOverviewPage() {
       {data && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="border-[#253142] bg-[#111B2A]">
+            <Card className="border-[#30343B] bg-[#111111]">
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center justify-between text-xs uppercase font-mono">
                   <span>Teams</span>
-                  <Users className="h-4 w-4 text-[#22D3EE]" />
+                  <Users className="h-4 w-4 text-[#E5B94E]" />
                 </CardDescription>
                 <CardTitle className="font-mono text-2xl">{data.metrics.totalTeams}</CardTitle>
               </CardHeader>
-              <CardContent className="font-mono text-xs text-[#94A3B8]">
+              <CardContent className="font-mono text-xs text-[#A5A5A5]">
                 Active (5m): {data.metrics.recentlyActiveTeams} · Completed: {data.metrics.completedTeams} · Disq: {data.metrics.disqualifiedTeams}
               </CardContent>
             </Card>
 
-            <Card className="border-[#253142] bg-[#111B2A]">
+            <Card className="border-[#30343B] bg-[#111111]">
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center justify-between text-xs uppercase font-mono">
                   <span>Submissions</span>
-                  <Clock className="h-4 w-4 text-[#3B82F6]" />
+                  <Clock className="h-4 w-4 text-[#6D9EEB]" />
                 </CardDescription>
                 <CardTitle className="font-mono text-2xl">{data.metrics.totalSubmissions}</CardTitle>
               </CardHeader>
-              <CardContent className="font-mono text-xs text-[#94A3B8]">
+              <CardContent className="font-mono text-xs text-[#A5A5A5]">
                 Correct: {data.metrics.correctSubmissions} · Incorrect: {data.metrics.incorrectSubmissions}
               </CardContent>
             </Card>
 
-            <Card className="border-[#253142] bg-[#111B2A]">
+            <Card className="border-[#30343B] bg-[#111111]">
               <CardHeader className="pb-2">
                 <CardDescription className="text-xs uppercase font-mono">
                   Challenges
@@ -119,19 +119,19 @@ export function AdminOverviewPage() {
                   {data.metrics.publishedClues} / {data.event.expectedClueCount}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="font-mono text-xs text-[#94A3B8]">
+              <CardContent className="font-mono text-xs text-[#A5A5A5]">
                 Published: {data.metrics.publishedClues} · Draft: {data.metrics.draftClues}
               </CardContent>
             </Card>
 
-            <Card className="border-[#253142] bg-[#111B2A]">
+            <Card className="border-[#30343B] bg-[#111111]">
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center justify-between text-xs uppercase font-mono">
                   <span>Readiness</span>
                   {data.readiness.ready ? (
-                    <CheckCircle2 className="h-4 w-4 text-[#22C55E]" />
+                    <CheckCircle2 className="h-4 w-4 text-[#39C98A]" />
                   ) : (
-                    <ShieldAlert className="h-4 w-4 text-[#F59E0B]" />
+                    <ShieldAlert className="h-4 w-4 text-[#F0A93B]" />
                   )}
                 </CardDescription>
                 <CardTitle className="font-mono text-xl">
@@ -141,7 +141,7 @@ export function AdminOverviewPage() {
               <CardContent className="text-xs">
                 <Link
                   to={`/admin/events/${data.event.id}/control`}
-                  className="font-mono text-[#22D3EE] hover:underline"
+                  className="font-mono text-[#E5B94E] hover:underline"
                 >
                   Open Event Control →
                 </Link>
@@ -150,7 +150,7 @@ export function AdminOverviewPage() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card className="border-[#253142] bg-[#111B2A]">
+            <Card className="border-[#30343B] bg-[#111111]">
               <CardHeader>
                 <CardTitle className="text-base">Challenge Analytics</CardTitle>
                 <CardDescription>
@@ -159,26 +159,26 @@ export function AdminOverviewPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {(data.analytics?.challengeMetrics ?? []).length === 0 ? (
-                  <p className="text-xs text-[#94A3B8]">No challenges configured yet.</p>
+                  <p className="text-xs text-[#A5A5A5]">No challenges configured yet.</p>
                 ) : (
                   (data.analytics?.challengeMetrics ?? []).map((m) => {
                     const pct = Math.round((m.solveCount / maxSolves) * 100);
                     return (
                       <div key={m.clueId} className="space-y-1">
                         <div className="flex flex-wrap justify-between gap-2 font-mono text-xs">
-                          <span className="truncate text-[#E2E8F0]">
+                          <span className="truncate text-[#F4F1E8]">
                             #{m.order} {m.title}
                           </span>
-                          <span className="text-[#94A3B8]">
-                            <span className="text-[#22D3EE]">{m.solveCount}/{m.reachedCount}</span> ({m.completionRatePct}%) · {m.incorrectCount} wrong
+                          <span className="text-[#A5A5A5]">
+                            <span className="text-[#E5B94E]">{m.solveCount}/{m.reachedCount}</span> ({m.completionRatePct}%) · {m.incorrectCount} wrong
                             {m.medianSolveDurationMs !== null
                               ? ` · med ${formatElapsedMs(m.medianSolveDurationMs)}`
                               : ''}
                           </span>
                         </div>
-                        <div className="h-2 w-full overflow-hidden rounded bg-[#080C14]">
+                        <div className="h-2 w-full overflow-hidden rounded bg-[#080808]">
                           <div
-                            className="h-full bg-[#22D3EE] transition-all"
+                            className="h-full bg-[#E5B94E] transition-all"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -188,15 +188,15 @@ export function AdminOverviewPage() {
                 )}
 
                 {data.analytics?.scoreDistribution && (
-                  <div className="pt-3 border-t border-[#253142]">
-                    <p className="mb-2 font-mono text-[11px] uppercase text-[#94A3B8]">
+                  <div className="pt-3 border-t border-[#30343B]">
+                    <p className="mb-2 font-mono text-[11px] uppercase text-[#A5A5A5]">
                       Score Distribution
                     </p>
                     <div className="grid grid-cols-5 gap-2 text-center font-mono text-xs">
                       {data.analytics.scoreDistribution.map((b) => (
-                        <div key={b.bucket} className="rounded border border-[#253142] bg-[#080C14] p-2">
-                          <div className="text-sm font-bold text-[#22D3EE]">{b.count}</div>
-                          <div className="text-[10px] text-[#94A3B8]">{b.bucket}</div>
+                        <div key={b.bucket} className="rounded border border-[#30343B] bg-[#080808] p-2">
+                          <div className="text-sm font-bold text-[#E5B94E]">{b.count}</div>
+                          <div className="text-[10px] text-[#A5A5A5]">{b.bucket}</div>
                         </div>
                       ))}
                     </div>
@@ -205,32 +205,32 @@ export function AdminOverviewPage() {
               </CardContent>
             </Card>
 
-            <Card className="border-[#253142] bg-[#111B2A]">
+            <Card className="border-[#30343B] bg-[#111111]">
               <CardHeader>
                 <CardTitle className="text-base">Recent Operational Activity</CardTitle>
                 <CardDescription>Latest audited actions for this event</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2.5">
                 {data.recentAudit.length === 0 ? (
-                  <p className="text-xs text-[#94A3B8]">No audit entries recorded yet.</p>
+                  <p className="text-xs text-[#A5A5A5]">No audit entries recorded yet.</p>
                 ) : (
                   data.recentAudit.slice(0, 8).map((log) => (
                     <div
                       key={log.id}
-                      className="flex items-start justify-between gap-2 rounded border border-[#253142] bg-[#080C14] px-3 py-2 text-xs"
+                      className="flex items-start justify-between gap-2 rounded border border-[#30343B] bg-[#080808] px-3 py-2 text-xs"
                     >
                       <div>
                         <div className="flex items-center gap-2">
                           <Badge variant={log.actorType === 'SYSTEM' ? 'warning' : 'default'}>
                             {log.actorType === 'SYSTEM' ? 'SYSTEM' : log.adminUsername ?? 'ADMIN'}
                           </Badge>
-                          <span className="font-mono text-[#E2E8F0]">{log.action}</span>
+                          <span className="font-mono text-[#F4F1E8]">{log.action}</span>
                         </div>
                         {log.reason && (
-                          <p className="mt-1 text-[#94A3B8]">{log.reason}</p>
+                          <p className="mt-1 text-[#A5A5A5]">{log.reason}</p>
                         )}
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] text-[#94A3B8]">
+                      <span className="shrink-0 font-mono text-[11px] text-[#A5A5A5]">
                         {formatIstTimestamp(log.occurredAt)}
                       </span>
                     </div>

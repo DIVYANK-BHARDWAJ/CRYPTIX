@@ -1,14 +1,38 @@
 :root {
-  --cryptix-bg-primary: #090b10;
-  --cryptix-bg-surface: #11151d;
-  --cryptix-bg-elevated: #171c26;
-  --cryptix-border: #232a38;
-  --cryptix-border-accent: rgba(6, 182, 212, 0.35);
-  --cryptix-text-primary: #f1f5f9;
-  --cryptix-text-muted: #94a3b8;
-  --cryptix-accent-cyan: #06b6d4;
-  --cryptix-accent-blue: #3b82f6;
-  --cryptix-danger: #ef4444;
-  --cryptix-success: #10b981;
-  --cryptix-warning: #f59e0b;
+  /* Obsidian Gold — Primary Backgrounds (70% Black / 15% Graphite) */
+  --cryptix-bg-absolute: #000000;
+  --cryptix-bg-primary: #080808;
+  --cryptix-bg-surface: #111111;
+  --cryptix-bg-elevated: #1b1b1b;
+  --cryptix-bg-gunmetal: #242424;
+
+  /* Obsidian Gold — Brand Accents (10%) */
+  --cryptix-gold-imperial: #e5b94e;
+  --cryptix-gold-champagne: #f5d78e;
+  --cryptix-gold-deep: #c99a32;
+  --cryptix-bronze: #8c692d;
+  --cryptix-border-gold: #40351f;
+
+  /* Obsidian Gold — Typography */
+  --cryptix-text-primary: #f4f1e8;
+  --cryptix-text-secondary: #a5a5a5;
+  --cryptix-text-muted: #858585;
+  --cryptix-text-on-gold: #080808;
+
+  /* Obsidian Gold — Functional Status & Borders (5%) */
+  --cryptix-success: #39c98a;
+  --cryptix-warning: #f0a93b;
+  --cryptix-danger: #e05252;
+  --cryptix-info: #6d9eeb;
+  --cryptix-border: #30343b;
+
+  /* Focus, Elevation, Radii & Motion */
+  --cryptix-focus-ring: rgba(229, 185, 78, 0.55);
+  --cryptix-shadow-card: 0 8px 24px -12px rgba(0, 0, 0, 0.85);
+  --cryptix-shadow-gold: 0 4px 16px -6px rgba(229, 185, 78, 0.18);
+  --cryptix-radius-sm: 0.375rem;
+  --cryptix-radius-md: 0.5rem;
+  --cryptix-radius-lg: 0.625rem;
+  --cryptix-motion-fast: 150ms;
+  --cryptix-motion-normal: 200ms;
 }
