@@ -104,7 +104,16 @@ export function useEventLifecycleAction(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (params: {
-      action: 'prepare' | 'return-to-draft' | 'start' | 'pause' | 'resume' | 'end' | 'cancel' | 'reset';
+      action:
+        | 'prepare'
+        | 'return-to-draft'
+        | 'start'
+        | 'pause'
+        | 'resume'
+        | 'end'
+        | 'cancel'
+        | 'reset'
+        | 'hard-reset';
       reason?: string;
     }) =>
       apiRequest<AdminEventDto>(`/admin/events/${eventId}/${params.action}`, {

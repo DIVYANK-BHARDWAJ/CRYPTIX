@@ -17,7 +17,7 @@ export function AdminEventControlPage() {
 
   const [reason, setReason] = useState('');
   const [confirmAction, setConfirmAction] = useState<
-    'start' | 'pause' | 'end' | 'cancel' | 'return-to-draft' | 'reset' | null
+    'start' | 'pause' | 'end' | 'cancel' | 'return-to-draft' | 'reset' | 'hard-reset' | null
   >(null);
 
   if (isLoading || !data) {
@@ -27,7 +27,16 @@ export function AdminEventControlPage() {
   const { event, timing, readiness } = data;
 
   const executeAction = async (
-    action: 'prepare' | 'return-to-draft' | 'start' | 'pause' | 'resume' | 'end' | 'cancel' | 'reset',
+    action:
+      | 'prepare'
+      | 'return-to-draft'
+      | 'start'
+      | 'pause'
+      | 'resume'
+      | 'end'
+      | 'cancel'
+      | 'reset'
+      | 'hard-reset',
   ) => {
     await lifecycleMutation.mutateAsync({
       action,
@@ -176,6 +185,14 @@ export function AdminEventControlPage() {
               <RotateCcw className="h-4 w-4" />
               Reset Event &amp; Wipe Teams
             </Button>
+            <Button
+              variant="destructive"
+              onClick={() => setConfirmAction('hard-reset')}
+              disabled={lifecycleMutation.isPending}
+            >
+              <RotateCcw className="h-4 w-4" />
+              Hard Reset Everything (Incl. Audit Logs)
+            </Button>
           </div>
 
           {confirmAction && (
@@ -188,6 +205,13 @@ export function AdminEventControlPage() {
                   This will permanently delete all teams, members, active sessions, submissions, solves,
                   generated variants, and results for this event, and return the event to DRAFT
                   (challenge questions and bank are preserved).
+                </p>
+              )}
+              {confirmAction === 'hard-reset' && (
+                <p className="text-xs text-[#E05252]">
+                  This will permanently delete EVERYTHING for this event — all teams, members, active
+                  sessions, submissions, solves, generated variants, results, pauses, AND all event
+                  audit logs — returning the event to DRAFT (challenge questions and bank are preserved).
                 </p>
               )}
               {(confirmAction === 'pause' ||
@@ -221,7 +245,12 @@ export function AdminEventControlPage() {
                   }
                   onClick={() => void executeAction(confirmAction)}
                 >
-                  Confirm {confirmAction === 'reset' ? 'Reset & Wipe Teams' : confirmAction}
+                  Confirm{' '}
+                  {confirmAction === 'reset'
+                    ? 'Reset & Wipe Teams'
+                    : confirmAction === 'hard-reset'
+                      ? 'Hard Reset Everything'
+                      : confirmAction}
                 </Button>
                 <Button
                   variant="outline"

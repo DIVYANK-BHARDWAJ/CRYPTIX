@@ -254,7 +254,25 @@ export class AdminController {
     @CurrentAdmin() admin: ValidatedAdminSession['admin'],
     @Req() req: RequestWithCorrelation,
   ) {
-    await this.eventStateService.resetEvent(eventId, admin.id, dto.reason, req.correlationId);
+    await this.eventStateService.resetEvent(eventId, admin.id, dto.reason, req.correlationId, false);
+    await this.invalidateEventStateCache(eventId);
+    await this.cache.del(`cryptix:leaderboard:${eventId}`);
+    return this.eventsService.getEvent(eventId);
+  }
+
+  @Post('events/:eventId/hard-reset')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Hard reset an event to DRAFT and wipe all teams, progress, results, and audit logs',
+  })
+  async hardResetEvent(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Body() dto: OptionalReasonDto,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    await this.eventStateService.resetEvent(eventId, admin.id, dto.reason, req.correlationId, true);
     await this.invalidateEventStateCache(eventId);
     await this.cache.del(`cryptix:leaderboard:${eventId}`);
     return this.eventsService.getEvent(eventId);

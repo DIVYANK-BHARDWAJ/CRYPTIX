@@ -571,8 +571,9 @@ export class EventStateService {
   async resetEvent(
     eventId: string,
     adminId: string,
-    reason: string,
+    reason?: string,
     correlationId?: string,
+    wipeAuditLogs = false,
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId}::uuid FOR UPDATE`;
@@ -596,6 +597,9 @@ export class EventStateService {
       await tx.teamMember.deleteMany({ where: { eventId } });
       await tx.team.deleteMany({ where: { eventId } });
       await tx.eventPause.deleteMany({ where: { eventId } });
+      if (wipeAuditLogs) {
+        await tx.adminAuditLog.deleteMany({ where: { eventId } });
+      }
 
       await tx.event.update({
         where: { id: eventId },
@@ -612,22 +616,24 @@ export class EventStateService {
         },
       });
 
-      await tx.adminAuditLog.create({
-        data: {
-          actorType: AuditActorType.ADMIN,
-          adminId,
-          eventId,
-          action: 'EVENT_RESET',
-          targetType: 'Event',
-          targetId: eventId,
-          reason,
-          correlationId,
-          changes: {
-            previousStatus: event.status,
-            wipedTeamsAndProgress: true,
+      if (!wipeAuditLogs) {
+        await tx.adminAuditLog.create({
+          data: {
+            actorType: AuditActorType.ADMIN,
+            adminId,
+            eventId,
+            action: 'EVENT_RESET',
+            targetType: 'Event',
+            targetId: eventId,
+            reason,
+            correlationId,
+            changes: {
+              previousStatus: event.status,
+              wipedTeamsAndProgress: true,
+            },
           },
-        },
-      });
+        });
+      }
     });
   }
 
