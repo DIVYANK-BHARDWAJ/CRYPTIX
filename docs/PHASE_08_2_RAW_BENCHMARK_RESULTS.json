@@ -1,0 +1,59 @@
+{
+  "phase": "08.2",
+  "baselineCommit": "1d07a98",
+  "deployedCommit": "bbe8da2",
+  "generatedAt": "2026-12-16T20:38:00Z",
+  "endurance15Min150Devices": {
+    "users": 150,
+    "minutes": 15,
+    "readOk": 11179,
+    "readErr": 0,
+    "readErrPct": 0,
+    "subOk": 150,
+    "subErr": 0,
+    "errBreakdown": {},
+    "integrityErrors": 0,
+    "readP50Ms": 145.8,
+    "readP90Ms": 383.8,
+    "readP95Ms": 559.2,
+    "readP99Ms": 2531.5,
+    "readMaxMs": 4118.8,
+    "subP50Ms": 734.6,
+    "subP90Ms": 2216.2,
+    "subP95Ms": 2412.1,
+    "subMaxMs": 2645.1,
+    "perMinute": [
+      { "minute": 1, "reads": 977, "readP95": 2998.2, "err": 0 },
+      { "minute": 2, "reads": 735, "readP95": 428.1, "err": 0 },
+      { "minute": 3, "reads": 719, "readP95": 400.6, "err": 0 },
+      { "minute": 4, "reads": 727, "readP95": 456.1, "err": 0 },
+      { "minute": 5, "reads": 740, "readP95": 436.3, "err": 0 },
+      { "minute": 6, "reads": 732, "readP95": 385.2, "err": 0 },
+      { "minute": 7, "reads": 732, "readP95": 388.7, "err": 0 },
+      { "minute": 8, "reads": 730, "readP95": 407.4, "err": 0 },
+      { "minute": 9, "reads": 725, "readP95": 434.0, "err": 0 },
+      { "minute": 10, "reads": 734, "readP95": 422.7, "err": 0 },
+      { "minute": 11, "reads": 731, "readP95": 358.6, "err": 0 },
+      { "minute": 12, "reads": 737, "readP95": 429.2, "err": 0 },
+      { "minute": 13, "reads": 725, "readP95": 398.8, "err": 0 },
+      { "minute": 14, "reads": 737, "readP95": 410.9, "err": 0 },
+      { "minute": 15, "reads": 698, "readP95": 353.7, "err": 0 }
+    ],
+    "metrics": {
+      "uptimeSeconds": 1165,
+      "rssBytes": 141852672,
+      "heapUsedBytes": 34813520,
+      "eventLoopUtilization": 0.0581,
+      "eventLoopDelayMs": { "resolutionMs": 10, "p50": 10.11, "p95": 10.49, "max": 495.71 },
+      "sessionCache": { "entries": 150, "ttlMs": 2000, "hits": 319, "misses": 11010 }
+    }
+  },
+  "asyncVariantJobVerify": {
+    "initStatus": 202,
+    "jobId": "a6dee4f9-6248-4e02-980f-6c07f5d9ef0d",
+    "finalStatus": "COMPLETED",
+    "completedVariants": 10,
+    "failedVariants": 0,
+    "durationMs": 7367
+  }
+}
