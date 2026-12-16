@@ -230,8 +230,10 @@ export class ContentGenerationService {
       );
 
       const scriptPath = this.resolvePipelineScriptPath();
+      const pythonBin =
+        process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
       const { stdout } = await execFileAsync(
-        'python',
+        pythonBin,
         [
           scriptPath,
           '--mode',
