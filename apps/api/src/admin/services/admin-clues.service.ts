@@ -532,7 +532,7 @@ export class AdminCluesService {
   ): Promise<AdminClueDto> {
     const clue = await this.prisma.clue.findUnique({
       where: { id: clueId },
-      include: { _count: { select: { answers: true } } },
+      include: { _count: { select: { answers: true, answerFields: true } } },
     });
     if (!clue) {
       throw new CryptixHttpException(
@@ -558,7 +558,7 @@ export class AdminCluesService {
         clue.questionText.trim().length === 0 ||
         clue.points <= 0 ||
         clue.order < 1 ||
-        clue._count.answers === 0
+        (clue._count.answers === 0 && clue._count.answerFields === 0)
       ) {
         throw new CryptixHttpException(
           CRYPTIX_ERROR_CODES.READINESS_FAILED,
