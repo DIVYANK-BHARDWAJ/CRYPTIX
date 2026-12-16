@@ -1,0 +1,54 @@
+{
+  "baselineCommit": "331fb0275a921d30729f0f2f18f3d40eb6c017cf",
+  "optimizedCommit": "42aeb57",
+  "generatedAt": "2026-12-16T19:05:00Z",
+  "afterProgressiveLadder": [
+    { "users": 1, "rps": 3.12, "readP50": 250.3, "readP95": 561.3, "subP95": 406.6, "errPct": 0, "integrityErrors": 0, "tier": "TIER_B" },
+    { "users": 5, "rps": 18.78, "readP50": 104.6, "readP95": 350.5, "subP95": 497.6, "errPct": 0, "integrityErrors": 0, "tier": "TIER_B" },
+    { "users": 10, "rps": 21.04, "readP50": 190.6, "readP95": 424.2, "subP95": 1096.4, "errPct": 0, "integrityErrors": 0, "tier": "TIER_B" },
+    { "users": 15, "rps": 20.95, "readP50": 300.9, "readP95": 701.0, "subP95": 1555.4, "errPct": 0, "integrityErrors": 0, "tier": "TIER_B" },
+    { "users": 20, "rps": 22.36, "readP50": 350.2, "readP95": 1239.0, "subP95": 1804.2, "errPct": 0, "integrityErrors": 0, "tier": "TIER_B" },
+    { "users": 25, "rps": 23.33, "readP50": 474.1, "readP95": 1614.8, "subP95": 2379.3, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 30, "rps": 22.53, "readP50": 610.4, "readP95": 1955.0, "subP95": 2495.4, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 35, "rps": 25.50, "readP50": 789.9, "readP95": 2096.4, "subP95": 3397.8, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 40, "rps": 22.00, "readP50": 907.0, "readP95": 2903.6, "subP95": 3689.2, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 45, "rps": 27.32, "readP50": 501.7, "readP95": 2803.9, "subP95": 3804.6, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 50, "rps": 25.30, "readP50": 691.4, "readP50": 691.4, "readP95": 3208.1, "subP95": 4510.0, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 60, "rps": 25.91, "readP50": 1323.5, "readP95": 4097.9, "subP95": 4886.9, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 70, "rps": 22.73, "readP50": 1505.7, "readP95": 5896.0, "subP95": 6301.0, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 80, "rps": 25.97, "readP50": 1606.8, "readP95": 5297.9, "subP95": 5588.0, "errPct": 0, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 90, "rps": 21.99, "readP50": 2107.8, "readP95": 8318.6, "subP95": 9098.9, "errPct": 0.95, "integrityErrors": 0, "tier": "TIER_C" },
+    { "users": 100, "rps": 22.14, "readP50": 3201.4, "readP95": 8001.6, "subP95": 7697.3, "errPct": 3.57, "integrityErrors": 0, "tier": "FAIL_SATURATED" }
+  ],
+  "afterSustained5Min": [
+    {
+      "users": 75,
+      "minutes": 5,
+      "readOk": 4444,
+      "readErr": 0,
+      "subOk": 75,
+      "subErr": 0,
+      "integrityErrors": 0,
+      "readP50Ms": 74.7,
+      "readP95Ms": 826.9,
+      "steadyStateReadP95Ms": [283.8, 279.8, 284.7, 282.0],
+      "subP50Ms": 1798.9,
+      "subP95Ms": 3902.4
+    },
+    {
+      "users": 100,
+      "minutes": 5,
+      "readOk": 5820,
+      "readErr": 0,
+      "subOk": 100,
+      "subErr": 0,
+      "integrityErrors": 0,
+      "readP50Ms": 68.5,
+      "readP95Ms": 1549.6,
+      "steadyStateReadP95Ms": [312.7, 293.8, 285.9, 274.5],
+      "subP50Ms": 2406.1,
+      "subP95Ms": 5702.7
+    }
+  ],
+  "batchDownloadVerify": { "status": 200, "count": 4, "s3All200": true }
+}

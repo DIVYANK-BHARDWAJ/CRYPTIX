@@ -1,0 +1,130 @@
+{
+  "generatedAt": "2026-12-16T18:20:00Z",
+  "commitSha": "331fb0275a921d30729f0f2f18f3d40eb6c017cf",
+  "environment": {
+    "frontend": "https://cryptix-frontend.onrender.com",
+    "backend": "https://cryptix-api.onrender.com/api/v1",
+    "infrastructure": [
+      "Render Free Static Site",
+      "Render Free Web Service (0.1 shared vCPU, 512 MB RAM)",
+      "Neon Free PostgreSQL (ap-southeast-1)",
+      "Supabase Free S3 (cryptix-vault, ap-southeast-1)",
+      "Supabase Free Recovery PostgreSQL",
+      "Upstash Free Redis (TLS, control-only)"
+    ]
+  },
+  "preflight": {
+    "frontendStatus": 200,
+    "healthLive": 200,
+    "healthReady": 200,
+    "dbReadyLatencyMs": 6,
+    "importV4Clues": 10,
+    "unpublishStatus": 200,
+    "republishStatus": 200,
+    "variantGen1TeamMs": 6145,
+    "variantGen1TeamCompleted": 10,
+    "variantGen1TeamFailed": 0,
+    "verifyS3Total": 40,
+    "verifyS3Passed": 40,
+    "verifyS3Failed": 0,
+    "q01SignedDownloads": [
+      { "file": "Accounting_Records.xlsx", "signStatus": 200, "s3Status": 200, "bytes": 12496 },
+      { "file": "Board_Resolutions.pdf", "signStatus": 200, "s3Status": 200, "bytes": 3130 },
+      { "file": "Financial_Report.pdf", "signStatus": 200, "s3Status": 200, "bytes": 3789 },
+      { "file": "Internal_Correspondence.pdf", "signStatus": 200, "s3Status": 200, "bytes": 3517 }
+    ]
+  },
+  "progressiveLadder": [
+    { "label": "ladder_1", "users": 1, "teams": 1, "durationMs": 2735, "totalRequests": 7, "successfulRequests": 7, "unexpectedErrors": 0, "errPct": 0, "rps": 2.56, "read": { "count": 5, "p50": 430.4, "p90": 905.9, "p95": 905.9, "p99": 905.9, "max": 905.9 }, "sub": { "count": 2, "p50": 98, "p90": 98, "p95": 98, "p99": 98, "max": 98 }, "teamsSolved": 1, "integrityErrors": 0, "classification": "TIER_B", "pass": true },
+    { "label": "ladder_5", "users": 5, "teams": 5, "durationMs": 2332, "totalRequests": 35, "successfulRequests": 35, "unexpectedErrors": 0, "errPct": 0, "rps": 15.01, "read": { "count": 25, "p50": 193.6, "p90": 488.6, "p95": 547.8, "p99": 579.5, "max": 579.5 }, "sub": { "count": 10, "p50": 409.7, "p90": 590, "p95": 590, "p99": 590, "max": 590 }, "teamsSolved": 5, "integrityErrors": 0, "classification": "TIER_B", "pass": true },
+    { "label": "ladder_10", "users": 10, "teams": 10, "durationMs": 3262, "totalRequests": 70, "successfulRequests": 70, "unexpectedErrors": 0, "errPct": 0, "rps": 21.46, "read": { "count": 50, "p50": 227.7, "p90": 423.3, "p95": 452.5, "p99": 491.9, "max": 491.9 }, "sub": { "count": 20, "p50": 612.7, "p90": 897.2, "p95": 908.2, "p99": 908.2, "max": 908.2 }, "teamsSolved": 10, "integrityErrors": 0, "classification": "TIER_B", "pass": true },
+    { "label": "ladder_15", "users": 15, "teams": 15, "durationMs": 5223, "totalRequests": 105, "successfulRequests": 105, "unexpectedErrors": 0, "errPct": 0, "rps": 20.1, "read": { "count": 75, "p50": 402.3, "p90": 794.7, "p95": 901.4, "p99": 1115.1, "max": 1115.1 }, "sub": { "count": 30, "p50": 844.8, "p90": 1041.7, "p95": 1072.6, "p99": 1166.8, "max": 1166.8 }, "teamsSolved": 15, "integrityErrors": 0, "classification": "TIER_B", "pass": true },
+    { "label": "ladder_20", "users": 20, "teams": 20, "durationMs": 6518, "totalRequests": 140, "successfulRequests": 140, "unexpectedErrors": 0, "errPct": 0, "rps": 21.48, "read": { "count": 100, "p50": 444.4, "p90": 1274.5, "p95": 1295.1, "p99": 1671.6, "max": 1671.6 }, "sub": { "count": 40, "p50": 1106, "p90": 1494.6, "p95": 1894.1, "p99": 1894.4, "max": 1894.4 }, "teamsSolved": 20, "integrityErrors": 0, "classification": "TIER_B", "pass": true },
+    { "label": "ladder_25", "users": 25, "teams": 25, "durationMs": 9356, "totalRequests": 175, "successfulRequests": 175, "unexpectedErrors": 0, "errPct": 0, "rps": 18.7, "read": { "count": 125, "p50": 700.6, "p90": 1599.8, "p95": 1703.2, "p99": 2003.6, "max": 2494.6 }, "sub": { "count": 50, "p50": 1687.9, "p90": 2105.3, "p95": 2197.7, "p99": 2503.7, "max": 2503.7 }, "teamsSolved": 25, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_30", "users": 30, "teams": 30, "durationMs": 8426, "totalRequests": 210, "successfulRequests": 210, "unexpectedErrors": 0, "errPct": 0, "rps": 24.92, "read": { "count": 150, "p50": 573.1, "p90": 1704.7, "p95": 1990, "p99": 2394.6, "max": 2587.9 }, "sub": { "count": 60, "p50": 1293.2, "p90": 1988.2, "p95": 2396.3, "p99": 3013.1, "max": 3013.1 }, "teamsSolved": 30, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_35", "users": 35, "teams": 35, "durationMs": 11851, "totalRequests": 245, "successfulRequests": 245, "unexpectedErrors": 0, "errPct": 0, "rps": 20.67, "read": { "count": 175, "p50": 825.1, "p90": 2398, "p95": 2605.2, "p99": 3002.5, "max": 3198.5 }, "sub": { "count": 70, "p50": 1895.2, "p90": 2583.5, "p95": 3194.7, "p99": 3795.7, "max": 3795.7 }, "teamsSolved": 35, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_40", "users": 40, "teams": 40, "durationMs": 10896, "totalRequests": 280, "successfulRequests": 280, "unexpectedErrors": 0, "errPct": 0, "rps": 25.7, "read": { "count": 200, "p50": 998.2, "p90": 1993.2, "p95": 2097.1, "p99": 2399.3, "max": 2488.9 }, "sub": { "count": 80, "p50": 1706.4, "p90": 2299.4, "p95": 2896.9, "p99": 3303.8, "max": 3303.8 }, "teamsSolved": 40, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_45", "users": 45, "teams": 45, "durationMs": 15815, "totalRequests": 315, "successfulRequests": 315, "unexpectedErrors": 0, "errPct": 0, "rps": 19.92, "read": { "count": 225, "p50": 1300, "p90": 2992.6, "p95": 3298.4, "p99": 4005.5, "max": 4549.7 }, "sub": { "count": 90, "p50": 2907.7, "p90": 3898.9, "p95": 4096.3, "p99": 4391.4, "max": 4391.4 }, "teamsSolved": 45, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_50", "users": 50, "teams": 50, "durationMs": 15572, "totalRequests": 350, "successfulRequests": 350, "unexpectedErrors": 0, "errPct": 0, "rps": 22.48, "read": { "count": 250, "p50": 1236.1, "p90": 3370.9, "p95": 3601.1, "p99": 4098.1, "max": 4398.4 }, "sub": { "count": 100, "p50": 2106.2, "p90": 3795.2, "p95": 3988, "p99": 5000.4, "max": 5000.4 }, "teamsSolved": 50, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_60", "users": 60, "teams": 60, "durationMs": 18234, "totalRequests": 420, "successfulRequests": 420, "unexpectedErrors": 0, "errPct": 0, "rps": 23.03, "read": { "count": 300, "p50": 1710.8, "p90": 3813.7, "p95": 4702, "p99": 5707.1, "max": 6696.7 }, "sub": { "count": 120, "p50": 2298.6, "p90": 3786, "p95": 4901.3, "p99": 6006.7, "max": 6198.8 }, "teamsSolved": 60, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_70", "users": 70, "teams": 70, "durationMs": 20897, "totalRequests": 490, "successfulRequests": 490, "unexpectedErrors": 0, "errPct": 0, "rps": 23.45, "read": { "count": 350, "p50": 2275.1, "p90": 4500.9, "p95": 5000.4, "p99": 5797.4, "max": 6295.3 }, "sub": { "count": 140, "p50": 2801.5, "p90": 3599.6, "p95": 4786.5, "p99": 6196.7, "max": 6298.6 }, "teamsSolved": 70, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_80", "users": 80, "teams": 80, "durationMs": 22364, "totalRequests": 560, "successfulRequests": 560, "unexpectedErrors": 0, "errPct": 0, "rps": 25.04, "read": { "count": 400, "p50": 2834.8, "p90": 4111.6, "p95": 4729.9, "p99": 5496.4, "max": 5602.8 }, "sub": { "count": 160, "p50": 2896.3, "p90": 3685.8, "p95": 4707.1, "p99": 5099.1, "max": 5398.1 }, "teamsSolved": 80, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_90", "users": 90, "teams": 90, "durationMs": 27465, "totalRequests": 630, "successfulRequests": 625, "unexpectedErrors": 5, "errPct": 0.79, "rps": 22.94, "read": { "count": 450, "p50": 2588.3, "p90": 6008.9, "p95": 6997.8, "p99": 7997, "max": 8899.5 }, "sub": { "count": 180, "p50": 3614.2, "p90": 4506.9, "p95": 7494, "p99": 7903.9, "max": 8594.3 }, "teamsSolved": 89, "integrityErrors": 0, "classification": "TIER_C", "pass": false },
+    { "label": "ladder_100", "users": 100, "teams": 100, "durationMs": 30971, "totalRequests": 700, "successfulRequests": 697, "unexpectedErrors": 3, "errPct": 0.43, "rps": 22.6, "read": { "count": 500, "p50": 3489.7, "p90": 7214.3, "p95": 8500.3, "p99": 9995.5, "max": 10690.9 }, "sub": { "count": 200, "p50": 3599.2, "p90": 4701.3, "p95": 6882.5, "p99": 10096.3, "max": 10289.5 }, "teamsSolved": 98, "integrityErrors": 0, "classification": "TIER_C", "pass": false }
+  ],
+  "boundary20Repeats": [
+    { "label": "boundary_20_r1", "users": 20, "teams": 20, "durationMs": 6783, "totalRequests": 140, "successfulRequests": 140, "unexpectedErrors": 0, "errPct": 0, "rps": 20.64, "readP95": 1396, "subP95": 1996.2, "integrityErrors": 0, "classification": "TIER_B", "pass": true },
+    { "label": "boundary_20_r2", "users": 20, "teams": 20, "durationMs": 5912, "totalRequests": 140, "successfulRequests": 140, "unexpectedErrors": 0, "errPct": 0, "rps": 23.68, "readP95": 909.4, "subP95": 1800.7, "integrityErrors": 0, "classification": "TIER_B", "pass": true },
+    { "label": "boundary_20_r3", "users": 20, "teams": 20, "durationMs": 6446, "totalRequests": 140, "successfulRequests": 140, "unexpectedErrors": 0, "errPct": 0, "rps": 21.72, "readP95": 1302, "subP95": 1905.5, "integrityErrors": 0, "classification": "TIER_B", "pass": true }
+  ],
+  "categories": {
+    "frontend50": { "durationMs": 702, "ok": 50, "err": 0, "p50": 227.2, "p95": 247.1, "max": 635.2 },
+    "registration": [
+      { "attempted": 7, "cap": 5, "ok": 5, "rejectedCap": 2, "err": 0, "countInDb": 5, "durationMs": 22521, "p50": 16099.4, "p95": 22087 },
+      { "attempted": 12, "cap": 10, "ok": 6, "rejectedCap": 0, "err": 6, "countInDb": 6, "durationMs": 25127, "p50": 25005.6, "p95": 25006.3 }
+    ],
+    "argon2Logins": [
+      { "concurrency": 5, "ok": 5, "err": 0, "durationMs": 7602, "p50": 6572.9, "p95": 7600 },
+      { "concurrency": 10, "ok": 10, "err": 0, "durationMs": 15131, "p50": 10867.7, "p95": 15129 },
+      { "concurrency": 20, "ok": 14, "err": 6, "durationMs": 25009, "p50": 19069.8, "p95": 25005.9 },
+      { "concurrency": 30, "ok": 13, "err": 17, "durationMs": 25013, "p50": 25006.8, "p95": 25007.1 },
+      { "concurrency": 50, "ok": 6, "err": 44, "durationMs": 25038, "p50": 25008.4, "p95": 25029.6 }
+    ],
+    "collaborative50Users": [
+      { "label": "collab_50u_50t", "users": 50, "teams": 50, "durationMs": 41456, "totalRequests": 350, "ok": 346, "err": 4, "errPct": 1.14, "readP95": 13101, "subP95": 8022.5, "teamsSolved": 50, "integrityErrors": 0, "classification": "FAIL_SATURATED" },
+      { "label": "collab_50u_25t", "users": 50, "teams": 25, "durationMs": 15627, "totalRequests": 350, "ok": 350, "err": 0, "errPct": 0, "readP95": 3601, "subP95": 3704.4, "teamsSolved": 25, "integrityErrors": 0, "classification": "TIER_C" },
+      { "label": "collab_50u_13t", "users": 50, "teams": 13, "durationMs": 13976, "totalRequests": 350, "ok": 350, "err": 0, "errPct": 0, "readP95": 3294.4, "subP95": 3204.8, "teamsSolved": 13, "integrityErrors": 0, "classification": "TIER_C" }
+    ],
+    "evidenceGeneration": [
+      { "teams": 1, "variants": 10, "resources": 40, "genMs": 8579, "verMs": 4919, "verified": 40, "failed": 0 },
+      { "teams": 5, "variants": 50, "resources": 200, "genMs": 28716, "verMs": 13781, "verified": 200, "failed": 0 },
+      { "teams": 13, "variants": 130, "resources": 520, "genMs": 63692, "verMs": 27941, "verified": 520, "failed": 0 }
+    ],
+    "evidenceDownload13Teams": { "dlOk": 52, "dlErr": 0, "totalBytes": 298090, "signP50Ms": 405, "signP95Ms": 977.2, "s3P50Ms": 107.7, "s3P95Ms": 414.7 },
+    "adminConcurrent": { "adminOk": 3, "adminErr": 2, "p50Ms": 224.5, "p95Ms": 1014 }
+  },
+  "sustainedTests": [
+    {
+      "users": 20,
+      "minutes": 5,
+      "readOk": 2713,
+      "readErr": 0,
+      "subOk": 20,
+      "subErr": 0,
+      "integrityErrors": 0,
+      "readP50Ms": 78.4,
+      "readP95Ms": 324.1,
+      "readMaxMs": 1096.1,
+      "subP50Ms": 666.9,
+      "subP95Ms": 1212.6,
+      "perMinute": [
+        { "minute": 1, "reads": 552, "readP95": 424.3, "err": 0 },
+        { "minute": 2, "reads": 548, "readP95": 319.3, "err": 0 },
+        { "minute": 3, "reads": 528, "readP95": 316.2, "err": 0 },
+        { "minute": 4, "reads": 539, "readP95": 311.5, "err": 0 },
+        { "minute": 5, "reads": 545, "readP95": 303.5, "err": 0 }
+      ]
+    },
+    {
+      "users": 50,
+      "minutes": 5,
+      "readOk": 6656,
+      "readErr": 0,
+      "subOk": 50,
+      "subErr": 0,
+      "integrityErrors": 0,
+      "readP50Ms": 70.2,
+      "readP95Ms": 500.5,
+      "readMaxMs": 2280.8,
+      "subP50Ms": 1699.8,
+      "subP95Ms": 2597.3,
+      "perMinute": [
+        { "minute": 1, "reads": 1233, "readP95": 1590.7, "err": 0 },
+        { "minute": 2, "reads": 1359, "readP95": 285.9, "err": 0 },
+        { "minute": 3, "reads": 1346, "readP95": 304.8, "err": 0 },
+        { "minute": 4, "reads": 1370, "readP95": 280.1, "err": 0 },
+        { "minute": 5, "reads": 1346, "readP95": 300.0, "err": 0 }
+      ]
+    }
+  ]
+}
