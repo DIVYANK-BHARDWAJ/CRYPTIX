@@ -86,7 +86,7 @@ export function AdminCluesPage() {
               onClick={() => void verifyVariantsMutation.mutateAsync()}
             >
               <ShieldCheck className="h-4 w-4" />
-              {verifyVariantsMutation.isPending ? 'Verifying...' : 'Verify MinIO Checksums'}
+              {verifyVariantsMutation.isPending ? 'Verifying...' : 'Verify Storage Checksums'}
             </Button>
             <Link to={`/admin/events/${eventId}/clues/new`}>
               <Button>
