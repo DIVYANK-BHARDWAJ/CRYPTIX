@@ -108,6 +108,18 @@ export enum ContentGenerationJobStatus {
   FAILED = 'FAILED',
 }
 
+export enum RegistrationStatus {
+  CLOSED = 'CLOSED',
+  OPEN = 'OPEN',
+  FROZEN = 'FROZEN',
+}
+
+export enum TeamMemberStatus {
+  ACTIVE = 'ACTIVE',
+  REMOVED = 'REMOVED',
+  DEACTIVATED = 'DEACTIVATED',
+}
+
 export const COMPETITION_DEFAULTS = {
   DURATION_SECONDS: 3600,
   EXPECTED_CLUE_COUNT: 10,
@@ -157,6 +169,13 @@ export const CRYPTIX_ERROR_CODES = {
   FILE_TOO_LARGE: 'FILE_TOO_LARGE',
   CHECKSUM_MISMATCH: 'CHECKSUM_MISMATCH',
   INVALID_STRUCTURED_ANSWERS: 'INVALID_STRUCTURED_ANSWERS',
+  REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
+  REGISTRATION_FROZEN: 'REGISTRATION_FROZEN',
+  TEAM_FULL: 'TEAM_FULL',
+  EMAIL_ALREADY_REGISTERED: 'EMAIL_ALREADY_REGISTERED',
+  INVITATION_INVALID: 'INVITATION_INVALID',
+  TEAM_CAPACITY_REACHED: 'TEAM_CAPACITY_REACHED',
+  PARTICIPANT_CAPACITY_REACHED: 'PARTICIPANT_CAPACITY_REACHED',
   VALIDATION_ERROR: 'VALIDATION_ERROR',
 } as const;
 
@@ -203,6 +222,15 @@ export interface EventStatusResponse {
   timing: CompetitionTimingDto;
 }
 
+export interface TeamMemberSummary {
+  id: string;
+  fullName: string;
+  email: string;
+  isCreator: boolean;
+  status: TeamMemberStatus;
+  registeredAt: string;
+}
+
 export interface TeamMeResponse {
   id: string;
   eventId: string;
@@ -213,6 +241,85 @@ export interface TeamMeResponse {
   score: number;
   startedAt: string | null;
   completedAt: string | null;
+  member?: TeamMemberSummary;
+}
+
+export interface PublicRegistrationInfoResponse {
+  eventId: string | null;
+  eventName: string | null;
+  eventStatus: EventStatus | null;
+  registrationStatus: RegistrationStatus;
+  minTeamSize: number;
+  maxTeamSize: number;
+  maxRegisteredTeams: number | null;
+  maxTotalParticipants: number | null;
+  registeredTeamsCount: number;
+  registeredParticipantsCount: number;
+  canRegister: boolean;
+}
+
+export interface TeamRosterResponse {
+  teamId: string;
+  teamName: string;
+  teamCode: string;
+  teamStatus: TeamStatus;
+  eventId: string;
+  eventName: string;
+  eventStatus: EventStatus;
+  registrationStatus: RegistrationStatus;
+  minTeamSize: number;
+  maxTeamSize: number;
+  activeMemberCount: number;
+  isEligible: boolean;
+  invitationCode: string | null;
+  members: TeamMemberSummary[];
+}
+
+export interface CreateTeamRegistrationResponse {
+  team: TeamMeResponse;
+  invitationCode: string;
+  roster: TeamRosterResponse;
+}
+
+export interface JoinTeamResponse {
+  team: TeamMeResponse;
+  roster: TeamRosterResponse;
+}
+
+export interface AdminRegistrationMemberDto {
+  id: string;
+  fullName: string;
+  email: string;
+  status: TeamMemberStatus;
+  isCreator: boolean;
+  registeredAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface AdminRegistrationTeamDto {
+  id: string;
+  teamName: string;
+  teamCode: string;
+  status: TeamStatus;
+  activeMemberCount: number;
+  isSelfRegistered: boolean;
+  invitationCodeAvailable: boolean;
+  createdAt: string;
+  members: AdminRegistrationMemberDto[];
+}
+
+export interface AdminRegistrationOverviewDto {
+  eventId: string;
+  eventName: string;
+  eventStatus: EventStatus;
+  registrationStatus: RegistrationStatus;
+  minTeamSize: number;
+  maxTeamSize: number;
+  maxRegisteredTeams: number | null;
+  maxTotalParticipants: number | null;
+  registeredTeamsCount: number;
+  activeParticipantsCount: number;
+  teams: AdminRegistrationTeamDto[];
 }
 
 export interface AdminMeResponse {

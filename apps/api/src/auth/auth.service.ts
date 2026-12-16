@@ -1,7 +1,13 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { EventStatus, TeamStatus } from '@prisma/client';
+import { EventStatus, TeamMemberStatus, TeamStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
-import { AdminMeResponse, CRYPTIX_ERROR_CODES, TeamMeResponse, TeamStatus as SharedTeamStatus } from '@cryptix/shared';
+import {
+  AdminMeResponse,
+  CRYPTIX_ERROR_CODES,
+  TeamMeResponse,
+  TeamMemberStatus as SharedTeamMemberStatus,
+  TeamStatus as SharedTeamStatus,
+} from '@cryptix/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { CryptixHttpException } from '../common/exceptions/cryptix.exception';
 import { SessionService, ValidatedAdminSession, ValidatedTeamSession } from './session.service';
@@ -29,12 +35,24 @@ export class AuthService {
     csrfToken: string;
     expiresAt: Date;
   }> {
+    if (dto.email && dto.password) {
+      return this.loginMember(dto.email, dto.password, dto.eventId, meta);
+    }
+
+    if (!dto.teamCode || !dto.credential) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.VALIDATION_ERROR,
+        'Provide either email and password or teamCode and credential',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const normalizedCode = dto.teamCode.trim().toUpperCase();
 
     const team = await this.resolveTeamForLogin(normalizedCode, dto.eventId);
     if (!team) {
       await this.argon2Limiter
-        .run(() => argon2.verify(DUMMY_ARGON2_HASH, dto.credential))
+        .run(() => argon2.verify(DUMMY_ARGON2_HASH, dto.credential!))
         .catch(() => false);
       throw new CryptixHttpException(
         CRYPTIX_ERROR_CODES.UNAUTHENTICATED,
@@ -44,7 +62,7 @@ export class AuthService {
     }
 
     const validCredential = await this.argon2Limiter
-      .run(() => argon2.verify(team.credentialHash, dto.credential))
+      .run(() => argon2.verify(team.credentialHash, dto.credential!))
       .catch(() => false);
 
     if (!validCredential) {
@@ -79,6 +97,144 @@ export class AuthService {
       team: this.toTeamMeResponse(team),
       ...session,
     };
+  }
+
+  private async loginMember(
+    rawEmail: string,
+    password: string,
+    eventId: string | undefined,
+    meta: { priorRawToken?: string; ipAddress?: string; userAgent?: string },
+  ): Promise<{
+    team: TeamMeResponse;
+    rawToken: string;
+    csrfToken: string;
+    expiresAt: Date;
+  }> {
+    const email = rawEmail.trim().toLowerCase();
+    const member = await this.resolveMemberForLogin(email, eventId);
+
+    if (!member) {
+      await this.argon2Limiter
+        .run(() => argon2.verify(DUMMY_ARGON2_HASH, password))
+        .catch(() => false);
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.UNAUTHENTICATED,
+        'Invalid email or password',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    const validPassword = await this.argon2Limiter
+      .run(() => argon2.verify(member.passwordHash, password))
+      .catch(() => false);
+
+    if (!validPassword || member.status !== TeamMemberStatus.ACTIVE) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.UNAUTHENTICATED,
+        'Invalid email or password',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    if (member.team.status === TeamStatus.DISQUALIFIED) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.TEAM_DISQUALIFIED,
+        'Team is disqualified from this competition',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.teamMember.update({
+        where: { id: member.id },
+        data: { lastLoginAt: now },
+      }),
+      this.prisma.team.update({
+        where: { id: member.team.id },
+        data: { lastActiveAt: now },
+      }),
+    ]);
+
+    const session = await this.sessionService.createTeamSession({
+      teamId: member.team.id,
+      teamMemberId: member.id,
+      priorRawToken: meta.priorRawToken,
+      ipAddress: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+
+    return {
+      team: this.toTeamMeResponse(member.team, {
+        id: member.id,
+        fullName: member.fullName,
+        email: member.email,
+        isCreator: member.isCreator,
+        status: member.status,
+        registeredAt: member.registeredAt,
+      }),
+      ...session,
+    };
+  }
+
+  private async resolveMemberForLogin(email: string, eventId?: string) {
+    const memberSelect = {
+      id: true,
+      eventId: true,
+      fullName: true,
+      email: true,
+      passwordHash: true,
+      status: true,
+      isCreator: true,
+      registeredAt: true,
+      team: {
+        select: {
+          id: true,
+          eventId: true,
+          teamName: true,
+          teamCode: true,
+          status: true,
+          currentClueOrder: true,
+          score: true,
+          startedAt: true,
+          completedAt: true,
+        },
+      },
+      event: { select: { status: true } },
+    } as const;
+
+    if (eventId) {
+      return this.prisma.teamMember.findUnique({
+        where: { eventId_email: { eventId, email } },
+        select: memberSelect,
+      });
+    }
+
+    const candidates = await this.prisma.teamMember.findMany({
+      where: {
+        email,
+        event: { status: { not: EventStatus.CANCELLED } },
+      },
+      select: memberSelect,
+      orderBy: { registeredAt: 'desc' },
+      take: 5,
+    });
+
+    if (candidates.length === 0) return null;
+    if (candidates.length === 1) return candidates[0];
+
+    const active = candidates.filter(
+      (c) =>
+        c.event.status === EventStatus.READY ||
+        c.event.status === EventStatus.LIVE ||
+        c.event.status === EventStatus.PAUSED,
+    );
+    if (active.length === 1) return active[0];
+
+    const openDraft = candidates.filter((c) => c.event.status === EventStatus.DRAFT);
+    if (openDraft.length === 1) return openDraft[0];
+
+    return candidates[0];
   }
 
   private async resolveTeamForLogin(teamCode: string, eventId?: string) {
@@ -215,7 +371,10 @@ export class AuthService {
     };
   }
 
-  toTeamMeResponse(team: ValidatedTeamSession['team']): TeamMeResponse {
+  toTeamMeResponse(
+    team: ValidatedTeamSession['team'],
+    member?: ValidatedTeamSession['member'],
+  ): TeamMeResponse {
     return {
       id: team.id,
       eventId: team.eventId,
@@ -226,6 +385,18 @@ export class AuthService {
       score: team.score,
       startedAt: team.startedAt ? team.startedAt.toISOString() : null,
       completedAt: team.completedAt ? team.completedAt.toISOString() : null,
+      ...(member
+        ? {
+            member: {
+              id: member.id,
+              fullName: member.fullName,
+              email: member.email,
+              isCreator: member.isCreator,
+              status: member.status as unknown as SharedTeamMemberStatus,
+              registeredAt: member.registeredAt.toISOString(),
+            },
+          }
+        : {}),
     };
   }
 

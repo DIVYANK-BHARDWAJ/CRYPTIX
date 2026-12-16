@@ -10,6 +10,13 @@ export const CurrentTeam = createParamDecorator(
   },
 );
 
+export const CurrentTeamMember = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): ValidatedTeamSession['member'] | undefined => {
+    const req = ctx.switchToHttp().getRequest<TeamAuthenticatedRequest>();
+    return req.teamMember;
+  },
+);
+
 export const CurrentAdmin = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): ValidatedAdminSession['admin'] => {
     const req = ctx.switchToHttp().getRequest<AdminAuthenticatedRequest>();

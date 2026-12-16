@@ -68,6 +68,13 @@ export function LandingPage() {
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
+          {!team && (
+            <Link to="/play/register">
+              <Button variant="outline" size="lg">
+                Register / Join Team
+              </Button>
+            </Link>
+          )}
           <Link to="/admin/login">
             <Button variant="ghost" size="sm">
               <ShieldCheck className="h-4 w-4 text-[#E5B94E]" />

@@ -7,12 +7,14 @@ import {
   InvestigationNotebookResponse,
   ParticipantResultResponse,
   TeamProgressResponse,
+  TeamRosterResponse,
   TeamStatus as SharedTeamStatus,
 } from '@cryptix/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { TeamAuthGuard } from '../auth/guards/team-auth.guard';
 import { CurrentTeam } from '../auth/decorators/current-subject.decorator';
 import { ValidatedTeamSession } from '../auth/session.service';
+import { RegistrationService } from '../registration/registration.service';
 import { CompetitionClockService } from '../events/competition-clock.service';
 import { LeaderboardService } from '../leaderboard/leaderboard.service';
 import { ResultFinalizationService } from '../leaderboard/result-finalization.service';
@@ -27,7 +29,15 @@ export class TeamsController {
     private readonly clockService: CompetitionClockService,
     private readonly leaderboardService: LeaderboardService,
     private readonly resultFinalizationService: ResultFinalizationService,
+    private readonly registrationService: RegistrationService,
   ) {}
+
+  @Get('me/roster')
+  @Throttle({ default: { limit: 120, ttl: 60000 } })
+  @ApiOperation({ summary: 'Retrieve authenticated team roster and registration eligibility' })
+  getMyRoster(@CurrentTeam() authTeam: ValidatedTeamSession['team']): Promise<TeamRosterResponse> {
+    return this.registrationService.getTeamRoster(authTeam.id);
+  }
 
   @Get('me/progress')
   @Throttle({ default: { limit: 120, ttl: 60000 } })

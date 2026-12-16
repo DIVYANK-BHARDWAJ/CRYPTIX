@@ -42,6 +42,7 @@ export class SubmissionsService {
     teamId: string,
     eventId: string,
     dto: SubmitAnswerDto,
+    submittedByMemberId?: string,
   ): Promise<SubmitAnswerResponse> {
     if (!dto.answer && (!dto.answers || Object.keys(dto.answers).length === 0)) {
       throw new CryptixHttpException(
@@ -366,6 +367,7 @@ export class SubmissionsService {
           teamId,
           clueId: currentClue.id,
           variantId,
+          submittedByMemberId: submittedByMemberId ?? null,
           requestId: dto.requestId,
           submittedAnswer: canonicalPayload,
           submittedAnswersJson: submittedAnswersJson ? (submittedAnswersJson as object) : undefined,

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SessionSubjectType, TeamStatus } from '@prisma/client';
+import { SessionSubjectType, TeamMemberStatus, TeamStatus } from '@prisma/client';
 import * as crypto from 'crypto';
 import { Request, Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
@@ -25,6 +25,14 @@ export interface ValidatedTeamSession {
     startedAt: Date | null;
     completedAt: Date | null;
     solvedCount?: number;
+  };
+  member?: {
+    id: string;
+    fullName: string;
+    email: string;
+    isCreator: boolean;
+    status: TeamMemberStatus;
+    registeredAt: Date;
   };
 }
 
@@ -95,6 +103,7 @@ export class SessionService {
 
   async createTeamSession(params: {
     teamId: string;
+    teamMemberId?: string;
     priorRawToken?: string;
     ipAddress?: string;
     userAgent?: string;
@@ -112,6 +121,7 @@ export class SessionService {
       data: {
         subjectType: SessionSubjectType.TEAM,
         teamId: params.teamId,
+        teamMemberId: params.teamMemberId ?? null,
         tokenHash,
         expiresAt,
         ipAddress: params.ipAddress?.slice(0, 64),
@@ -162,6 +172,7 @@ export class SessionService {
       select: {
         id: true,
         subjectType: true,
+        teamMemberId: true,
         expiresAt: true,
         revokedAt: true,
         team: {
@@ -178,6 +189,16 @@ export class SessionService {
             _count: { select: { solves: true } },
           },
         },
+        teamMember: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            isCreator: true,
+            status: true,
+            registeredAt: true,
+          },
+        },
       },
     });
 
@@ -191,6 +212,13 @@ export class SessionService {
       return null;
     }
 
+    if (
+      session.teamMemberId &&
+      (!session.teamMember || session.teamMember.status !== TeamMemberStatus.ACTIVE)
+    ) {
+      return null;
+    }
+
     const { _count, ...teamFields } = session.team;
     return {
       sessionId: session.id,
@@ -198,6 +226,7 @@ export class SessionService {
         ...teamFields,
         solvedCount: _count.solves,
       },
+      member: session.teamMember ?? undefined,
     };
   }
 
@@ -247,6 +276,13 @@ export class SessionService {
     const tokenHash = this.hashToken(rawToken);
     await this.prisma.session.updateMany({
       where: { tokenHash, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  async revokeMemberSessions(teamMemberId: string): Promise<void> {
+    await this.prisma.session.updateMany({
+      where: { teamMemberId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
   }

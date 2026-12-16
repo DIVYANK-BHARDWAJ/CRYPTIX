@@ -1,5 +1,5 @@
 const SENSITIVE_KEY_PATTERN =
-  /password|credential|secret|token|authorization|cookie|hmac|privatekey|apikey|accesskey|databaseurl|connectionstring|answer/i;
+  /password|credential|secret|token|authorization|cookie|hmac|privatekey|apikey|accesskey|databaseurl|connectionstring|answer|invitationcode|invitecode/i;
 
 export function redactSensitiveFields(value: unknown, depth = 0): unknown {
   if (depth > 6 || value === null || value === undefined) {

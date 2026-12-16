@@ -48,9 +48,15 @@ import {
   UpdateEventDto,
   UpdateTeamDto,
 } from './dto/admin.dto';
+import {
+  MemberActionReasonDto,
+  ResetMemberPasswordDto,
+  UpdateRegistrationConfigDto,
+} from './dto/admin-registration.dto';
 import { AdminCluesService } from './services/admin-clues.service';
 import { AdminEventsService } from './services/admin-events.service';
 import { AdminOperationsService, ExportType } from './services/admin-operations.service';
+import { AdminRegistrationService } from './services/admin-registration.service';
 import { AdminTeamsService } from './services/admin-teams.service';
 import { ContentGenerationService } from './services/content-generation.service';
 
@@ -65,6 +71,7 @@ export class AdminController {
     private readonly teamsService: AdminTeamsService,
     private readonly cluesService: AdminCluesService,
     private readonly operationsService: AdminOperationsService,
+    private readonly registrationService: AdminRegistrationService,
     private readonly leaderboardService: LeaderboardService,
     private readonly scoreIntegrityService: ScoreIntegrityService,
     private readonly resultFinalizationService: ResultFinalizationService,
@@ -690,5 +697,127 @@ export class AdminController {
     }
 
     return { ...state, dbReconciliation };
+  }
+
+  // ==================== SELF-SERVICE REGISTRATION & MEMBER MANAGEMENT ====================
+
+  @Get('events/:eventId/registration')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Get self-service registration overview, limits, and member rosters' })
+  getRegistrationOverview(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Query('search') search?: string,
+  ) {
+    return this.registrationService.getRegistrationOverview(eventId, search);
+  }
+
+  @Patch('events/:eventId/registration/config')
+  @ApiOperation({ summary: 'Configure registration lifecycle and team size/capacity limits' })
+  updateRegistrationConfig(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Body() dto: UpdateRegistrationConfigDto,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    return this.registrationService.updateRegistrationConfig(
+      eventId,
+      dto,
+      admin.id,
+      req.correlationId,
+    );
+  }
+
+  @Post('events/:eventId/teams/:teamId/rotate-invite')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Rotate confidential invitation code for a registered team' })
+  rotateTeamInviteCode(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Param('teamId', new ParseUUIDPipe()) teamId: string,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    return this.registrationService.rotateTeamInviteCode(
+      eventId,
+      teamId,
+      admin.id,
+      req.correlationId,
+    );
+  }
+
+  @Post('events/:eventId/members/:memberId/remove')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Remove a team member prior to registration freeze' })
+  removeMember(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Param('memberId', new ParseUUIDPipe()) memberId: string,
+    @Body() body: MemberActionReasonDto,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    return this.registrationService.removeMember(
+      eventId,
+      memberId,
+      admin.id,
+      body.reason,
+      req.correlationId,
+    );
+  }
+
+  @Post('events/:eventId/members/:memberId/deactivate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Deactivate a participant account and revoke active sessions' })
+  deactivateMember(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Param('memberId', new ParseUUIDPipe()) memberId: string,
+    @Body() body: MemberActionReasonDto,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    return this.registrationService.deactivateMember(
+      eventId,
+      memberId,
+      admin.id,
+      body.reason,
+      req.correlationId,
+    );
+  }
+
+  @Post('events/:eventId/members/:memberId/reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset a participant member password and revoke active sessions' })
+  resetMemberPassword(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Param('memberId', new ParseUUIDPipe()) memberId: string,
+    @Body() body: ResetMemberPasswordDto,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    return this.registrationService.resetMemberPassword(
+      eventId,
+      memberId,
+      body.newPassword,
+      admin.id,
+      req.correlationId,
+    );
+  }
+
+  @Get('events/:eventId/registration/export')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Export registration teams and member rosters CSV' })
+  async exportRegistrationCsv(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+    @Res() res: Response,
+  ) {
+    const result = await this.registrationService.exportRegistrationsCsv(
+      eventId,
+      admin.id,
+      req.correlationId,
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(result.csv);
   }
 }

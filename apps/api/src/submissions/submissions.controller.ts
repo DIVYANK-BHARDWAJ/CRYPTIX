@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { SubmitAnswerResponse } from '@cryptix/shared';
 import { TeamAuthGuard } from '../auth/guards/team-auth.guard';
-import { CurrentTeam } from '../auth/decorators/current-subject.decorator';
+import { CurrentTeam, CurrentTeamMember } from '../auth/decorators/current-subject.decorator';
 import { ValidatedTeamSession } from '../auth/session.service';
 import { SubmitAnswerDto } from './dto/submit-answer.dto';
 import { SubmissionsService } from './submissions.service';
@@ -20,8 +20,9 @@ export class SubmissionsController {
   @ApiOperation({ summary: 'Submit an answer for the current authorized clue' })
   async submitAnswer(
     @CurrentTeam() team: ValidatedTeamSession['team'],
+    @CurrentTeamMember() member: ValidatedTeamSession['member'] | undefined,
     @Body() dto: SubmitAnswerDto,
   ): Promise<SubmitAnswerResponse> {
-    return this.submissionsService.submitAnswer(team.id, team.eventId, dto);
+    return this.submissionsService.submitAnswer(team.id, team.eventId, dto, member?.id);
   }
 }

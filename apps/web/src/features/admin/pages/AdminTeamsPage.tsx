@@ -14,6 +14,7 @@ import {
 } from '@/hooks/use-admin';
 import { ApiClientError } from '@/lib/api-client';
 import { formatIstTimestamp } from '../format-ist';
+import { AdminRegistrationPanel } from '../components/AdminRegistrationPanel';
 
 function safeCsvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : String(v);
@@ -405,6 +406,8 @@ export function AdminTeamsPage() {
           )}
         </CardContent>
       </Card>
+
+      {eventId && <AdminRegistrationPanel eventId={eventId} />}
     </div>
   );
 }

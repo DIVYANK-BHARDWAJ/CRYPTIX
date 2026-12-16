@@ -7,6 +7,10 @@ import { AppShell } from '@/components/common/app-shell';
 import { LoadingState } from '@/components/common/loading-state';
 import { LandingPage } from '@/pages/LandingPage';
 import { TeamLoginPage } from '@/pages/TeamLoginPage';
+import { RegistrationGatewayPage } from '@/pages/RegistrationGatewayPage';
+import { CreateTeamPage } from '@/pages/CreateTeamPage';
+import { JoinTeamPage } from '@/pages/JoinTeamPage';
+import { TeamRosterPage } from '@/pages/TeamRosterPage';
 import { WaitingLobbyPage } from '@/pages/WaitingLobbyPage';
 import { InvestigationWorkspacePage } from '@/pages/InvestigationWorkspacePage';
 import { CompletionPage } from '@/pages/CompletionPage';
@@ -89,6 +93,10 @@ export function App() {
               <Route path="/" element={<AppShell><LandingPage /></AppShell>} />
               <Route path="/play" element={<Navigate to="/play/investigation" replace />} />
               <Route path="/play/login" element={<AppShell><TeamLoginPage /></AppShell>} />
+              <Route path="/play/register" element={<AppShell><RegistrationGatewayPage /></AppShell>} />
+              <Route path="/play/create-team" element={<AppShell><CreateTeamPage /></AppShell>} />
+              <Route path="/play/join-team" element={<AppShell><JoinTeamPage /></AppShell>} />
+              <Route path="/play/team" element={<AppShell><TeamRosterPage /></AppShell>} />
               <Route path="/play/lobby" element={<AppShell><WaitingLobbyPage /></AppShell>} />
               <Route path="/play/investigation" element={<AppShell><InvestigationWorkspacePage /></AppShell>} />
               <Route path="/play/completed" element={<AppShell><CompletionPage /></AppShell>} />

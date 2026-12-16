@@ -10,6 +10,7 @@ import { MaintenanceGuard } from './common/guards/maintenance.guard';
 import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
+import { RegistrationModule } from './registration/registration.module';
 import { TeamsModule } from './teams/teams.module';
 import { EventsModule } from './events/events.module';
 import { CluesModule } from './clues/clues.module';
@@ -50,6 +51,7 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
     PrismaModule,
     HealthModule,
     AuthModule,
+    RegistrationModule,
     TeamsModule,
     EventsModule,
     CluesModule,

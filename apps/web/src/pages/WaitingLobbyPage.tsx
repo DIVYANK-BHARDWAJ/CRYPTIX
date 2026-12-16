@@ -1,13 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, LogOut, ShieldAlert, Wifi } from 'lucide-react';
+import { Check, Clock, Copy, LogOut, ShieldAlert, Users, Wifi } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/common/loading-state';
 import { CryptixLogo } from '@/components/common/cryptix-logo';
-import { useTeamLogout, useTeamMe } from '@/hooks/use-auth';
+import { useTeamLogout, useTeamMe, useTeamRoster } from '@/hooks/use-auth';
 import { useEventStatus } from '@/hooks/use-gameplay';
 
 export function WaitingLobbyPage() {
@@ -15,7 +15,9 @@ export function WaitingLobbyPage() {
   const qc = useQueryClient();
   const { data: team, isLoading: teamLoading } = useTeamMe();
   const { data: eventStatus, isError: statusError } = useEventStatus(true);
+  const { data: roster } = useTeamRoster(Boolean(team));
   const logoutMutation = useTeamLogout();
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
   useEffect(() => {
     if (!team) return;
@@ -135,6 +137,59 @@ export function WaitingLobbyPage() {
               <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#F4F1E8]">
                 {eventStatus.participantInstructions}
               </p>
+            </div>
+          )}
+
+          {roster && (
+            <div className="space-y-3 rounded-md border border-[#30343B] bg-[#080808] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[#E5B94E]">
+                  <Users className="h-4 w-4" />
+                  Team Roster ({roster.activeMemberCount}/{roster.maxTeamSize} · Min {roster.minTeamSize})
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={roster.isEligible ? 'success' : 'warning'}>
+                    {roster.isEligible ? 'ELIGIBLE' : `NEEDS ${roster.minTeamSize}+ MEMBERS`}
+                  </Badge>
+                  <Badge variant="default">REG: {roster.registrationStatus}</Badge>
+                </div>
+              </div>
+
+              {roster.invitationCode && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#40351F] bg-[#111111] px-3 py-2 font-mono text-xs">
+                  <span>
+                    INVITE CODE: <strong className="text-[#E5B94E]">{roster.invitationCode}</strong>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      if (!roster.invitationCode) return;
+                      await navigator.clipboard.writeText(roster.invitationCode).catch(() => {});
+                      setCopiedInvite(true);
+                      setTimeout(() => setCopiedInvite(false), 2000);
+                    }}
+                  >
+                    {copiedInvite ? <Check className="h-3.5 w-3.5 text-[#39C98A]" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedInvite ? 'Copied' : 'Copy'}
+                  </Button>
+                </div>
+              )}
+
+              {roster.members.length > 0 && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {roster.members.map((m) => (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between rounded border border-[#30343B] bg-[#111111] px-3 py-2 text-xs"
+                    >
+                      <span className="truncate font-medium text-[#F4F1E8]">{m.fullName}</span>
+                      <Badge variant="default">{m.isCreator ? 'CREATOR' : 'MEMBER'}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </CardContent>

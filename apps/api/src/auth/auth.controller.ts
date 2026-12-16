@@ -14,7 +14,7 @@ import {
 } from './session.service';
 import { TeamAuthGuard } from './guards/team-auth.guard';
 import { AdminAuthGuard } from './guards/admin-auth.guard';
-import { CurrentAdmin, CurrentTeam } from './decorators/current-subject.decorator';
+import { CurrentAdmin, CurrentTeam, CurrentTeamMember } from './decorators/current-subject.decorator';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -68,9 +68,10 @@ export class AuthController {
 
   @Get('team/me')
   @UseGuards(TeamAuthGuard)
-  @ApiOperation({ summary: 'Get authenticated team profile' })
+  @ApiOperation({ summary: 'Get authenticated team and member profile' })
   teamMe(
     @CurrentTeam() team: ValidatedTeamSession['team'],
+    @CurrentTeamMember() member: ValidatedTeamSession['member'] | undefined,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): TeamMeResponse {
@@ -78,7 +79,7 @@ export class AuthController {
       res,
       req.cookies?.[TEAM_SESSION_COOKIE] as string | undefined,
     );
-    return this.authService.toTeamMeResponse(team);
+    return this.authService.toTeamMeResponse(team, member);
   }
 
   @Post('admin/login')

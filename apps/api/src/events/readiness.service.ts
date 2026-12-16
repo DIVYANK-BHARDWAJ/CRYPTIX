@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { ClueStatus, EventStatus, TeamStatus } from '@prisma/client';
+import { ClueStatus, EventStatus, RegistrationStatus, TeamMemberStatus, TeamStatus } from '@prisma/client';
 import {
   CRYPTIX_ERROR_CODES,
   ReadinessCheckItem,
@@ -29,7 +29,18 @@ export class ReadinessService {
           },
         },
         teams: {
-          select: { id: true, status: true, credentialHash: true },
+          select: {
+            id: true,
+            teamName: true,
+            status: true,
+            credentialHash: true,
+            inviteCodeHash: true,
+            _count: {
+              select: {
+                members: { where: { status: TeamMemberStatus.ACTIVE } },
+              },
+            },
+          },
         },
         contentGenerationJobs: {
           orderBy: { createdAt: 'desc' },
@@ -138,7 +149,50 @@ export class ReadinessService {
       blocking: true,
       message: validQualCount
         ? `Qualification count (${event.qualificationCount}) is valid`
-        : `Qualification count (${event.qualificationCount}) must be between 1 and eligible team count (${eligibleTeams.length})`,
+        : 'Qualification count must be between 1 and eligible team count',
+    });
+
+    const regNotOpen = event.registrationStatus !== RegistrationStatus.OPEN;
+    checks.push({
+      code: 'REGISTRATION_FROZEN',
+      status: regNotOpen ? 'PASS' : 'FAIL',
+      blocking: true,
+      message: regNotOpen
+        ? `Registration status is ${event.registrationStatus}`
+        : 'Registration is still OPEN; freeze registration before preparing the event',
+    });
+
+    const selfRegTeams = eligibleTeams.filter(
+      (t) => t.inviteCodeHash !== null || t._count.members > 0,
+    );
+    const invalidSizeTeams = selfRegTeams.filter(
+      (t) => t._count.members < event.minTeamSize || t._count.members > event.maxTeamSize,
+    );
+    checks.push({
+      code: 'TEAM_MEMBERSHIP_SIZES',
+      status: invalidSizeTeams.length === 0 ? 'PASS' : 'FAIL',
+      blocking: true,
+      message:
+        invalidSizeTeams.length === 0
+          ? selfRegTeams.length > 0
+            ? `All ${selfRegTeams.length} self-registered team(s) satisfy team size (${event.minTeamSize}-${event.maxTeamSize})`
+            : 'Legacy team provisioning mode (no self-registered member size violations)'
+          : `${invalidSizeTeams.length} team(s) violate configured size bounds (${event.minTeamSize}-${event.maxTeamSize}): ${invalidSizeTeams.slice(0, 3).map((t) => t.teamName).join(', ')}`,
+    });
+
+    const totalActiveMembers = eligibleTeams.reduce((acc, t) => acc + t._count.members, 0);
+    const withinTeamCap =
+      event.maxRegisteredTeams === null || eligibleTeams.length <= event.maxRegisteredTeams;
+    const withinParticipantCap =
+      event.maxTotalParticipants === null || totalActiveMembers <= event.maxTotalParticipants;
+    checks.push({
+      code: 'REGISTRATION_CAPACITY',
+      status: withinTeamCap && withinParticipantCap ? 'PASS' : 'FAIL',
+      blocking: true,
+      message:
+        withinTeamCap && withinParticipantCap
+          ? `Registered capacity within bounds (${eligibleTeams.length} teams, ${totalActiveMembers} active members)`
+          : 'Registered teams or active participants exceed configured event limits',
     });
 
     // 4. Clues: count, publication, contiguous orders, content, answers

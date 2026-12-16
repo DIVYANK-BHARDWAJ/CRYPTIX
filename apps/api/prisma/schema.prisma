@@ -109,6 +109,18 @@ enum ContentGenerationJobStatus {
   FAILED
 }
 
+enum RegistrationStatus {
+  CLOSED
+  OPEN
+  FROZEN
+}
+
+enum TeamMemberStatus {
+  ACTIVE
+  REMOVED
+  DEACTIVATED
+}
+
 model Event {
   id                      String      @id @default(uuid()) @db.Uuid
   name                    String      @db.VarChar(160)
@@ -121,6 +133,11 @@ model Event {
   participantRankVisible    Boolean     @default(false)
   submissionCooldownSeconds Int         @default(3)
   contentVersion            Int         @default(1)
+  registrationStatus        RegistrationStatus @default(CLOSED)
+  minTeamSize               Int         @default(1)
+  maxTeamSize               Int         @default(4)
+  maxRegisteredTeams        Int?
+  maxTotalParticipants      Int?
   startedAt                 DateTime?   @db.Timestamptz(3)
   endsAt                  DateTime?   @db.Timestamptz(3)
   pausedAt                DateTime?   @db.Timestamptz(3)
@@ -140,6 +157,7 @@ model Event {
   result                EventResult?
   challengeVariants     ChallengeVariant[]
   contentGenerationJobs ContentGenerationJob[]
+  members               TeamMember[]
 
   @@index([status])
   @@index([status, endsAt])
@@ -155,6 +173,8 @@ model Team {
   participantCount   Int?
   externalRef        String?    @db.VarChar(120)
   credentialHash     String     @db.Text
+  inviteCodeHash       String?  @unique @db.Char(64)
+  inviteCodeCiphertext String?  @db.Text
   currentClueOrder   Int        @default(1)
   score              Int        @default(0)
   startedAt          DateTime?  @db.Timestamptz(3)
@@ -173,6 +193,7 @@ model Team {
   sessions          Session[]
   teamResults       TeamResult[]
   challengeVariants ChallengeVariant[]
+  members           TeamMember[]
 
   @@unique([eventId, teamCode])
   @@unique([eventId, id])
@@ -248,6 +269,7 @@ model Submission {
   teamId              String                 @db.Uuid
   clueId              String                 @db.Uuid
   variantId           String?                @db.Uuid
+  submittedByMemberId String?                @db.Uuid
   requestId           String                 @db.VarChar(128)
   submittedAnswer     String                 @db.Text
   submittedAnswersJson Json?
@@ -261,14 +283,16 @@ model Submission {
   event   Event             @relation(fields: [eventId], references: [id], onDelete: Restrict)
   team    Team              @relation(fields: [eventId, teamId], references: [eventId, id], onDelete: Restrict)
   clue    Clue              @relation(fields: [eventId, clueId], references: [eventId, id], onDelete: Restrict)
-  variant ChallengeVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
-  solve   Solve?
+  variant           ChallengeVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  submittedByMember TeamMember?       @relation(fields: [submittedByMemberId], references: [id], onDelete: SetNull)
+  solve             Solve?
 
   @@unique([teamId, requestId])
   @@unique([eventId, id])
   @@unique([eventId, teamId, clueId, id])
   @@index([eventId, teamId, submittedAt(sort: Desc)])
   @@index([eventId, clueId, isCorrect])
+  @@index([submittedByMemberId])
 }
 
 model Solve {
@@ -325,11 +349,38 @@ model AdminUser {
   publishedResults EventResult[]   @relation("PublishedByAdmin")
 }
 
+model TeamMember {
+  id            String           @id @default(uuid()) @db.Uuid
+  eventId       String           @db.Uuid
+  teamId        String           @db.Uuid
+  fullName      String           @db.VarChar(120)
+  email         String           @db.VarChar(254)
+  passwordHash  String           @db.Text
+  status        TeamMemberStatus @default(ACTIVE)
+  isCreator     Boolean          @default(false)
+  registeredAt  DateTime         @default(now()) @db.Timestamptz(3)
+  lastLoginAt   DateTime?        @db.Timestamptz(3)
+  removedAt     DateTime?        @db.Timestamptz(3)
+  deactivatedAt DateTime?        @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  team        Team         @relation(fields: [eventId, teamId], references: [eventId, id], onDelete: Restrict)
+  sessions    Session[]
+  submissions Submission[]
+
+  @@unique([eventId, email])
+  @@unique([eventId, id])
+  @@index([teamId, status])
+  @@index([email])
+}
+
 model Session {
-  id          String             @id @default(uuid()) @db.Uuid
-  subjectType SessionSubjectType
-  teamId      String?            @db.Uuid
-  adminId     String?            @db.Uuid
+  id           String             @id @default(uuid()) @db.Uuid
+  subjectType  SessionSubjectType
+  teamId       String?            @db.Uuid
+  teamMemberId String?            @db.Uuid
+  adminId      String?            @db.Uuid
   tokenHash   String             @unique @db.Char(64)
   expiresAt   DateTime           @db.Timestamptz(3)
   revokedAt   DateTime?          @db.Timestamptz(3)
@@ -338,10 +389,12 @@ model Session {
   createdAt   DateTime           @default(now()) @db.Timestamptz(3)
   lastSeenAt  DateTime           @default(now()) @db.Timestamptz(3)
 
-  team  Team?      @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  admin AdminUser? @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  team       Team?       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  teamMember TeamMember? @relation(fields: [teamMemberId], references: [id], onDelete: Cascade)
+  admin      AdminUser?  @relation(fields: [adminId], references: [id], onDelete: Cascade)
 
   @@index([teamId, revokedAt, expiresAt])
+  @@index([teamMemberId, revokedAt, expiresAt])
   @@index([adminId, revokedAt, expiresAt])
 }
 

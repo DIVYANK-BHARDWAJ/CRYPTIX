@@ -5,6 +5,7 @@ import type {
   AdminDashboardResponse,
   AdminEventDto,
   AdminLeaderboardResponse,
+  AdminRegistrationOverviewDto,
   AdminSubmissionDto,
   AdminTeamDto,
   AdminVariantSummaryDto,
@@ -519,4 +520,97 @@ export async function fetchVariantResourcePreviewUrl(eventId: string, resourceId
     downloadUrl: string;
     expiresInSeconds: number;
   }>(`/admin/events/${eventId}/variants/resources/${resourceId}/preview`);
+}
+
+export function useAdminRegistrationOverview(eventId: string | undefined, search?: string) {
+  const qs = new URLSearchParams();
+  if (search) qs.set('search', search);
+  return useQuery({
+    queryKey: ['admin', 'registration', eventId, search],
+    queryFn: () =>
+      apiRequest<AdminRegistrationOverviewDto>(
+        `/admin/events/${eventId}/registration${qs.toString() ? `?${qs.toString()}` : ''}`,
+      ),
+    enabled: Boolean(eventId),
+  });
+}
+
+export function useUpdateRegistrationConfig(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      registrationStatus?: 'CLOSED' | 'OPEN' | 'FROZEN';
+      minTeamSize?: number;
+      maxTeamSize?: number;
+      maxRegisteredTeams?: number | null;
+      maxTotalParticipants?: number | null;
+      reason?: string;
+    }) =>
+      apiRequest<AdminRegistrationOverviewDto>(`/admin/events/${eventId}/registration/config`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'registration', eventId] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'readiness', eventId] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'event', eventId] });
+    },
+  });
+}
+
+export function useRotateTeamInvite(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (teamId: string) =>
+      apiRequest<{ invitationCode: string }>(
+        `/admin/events/${eventId}/teams/${teamId}/rotate-invite`,
+        { method: 'POST' },
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'registration', eventId] });
+    },
+  });
+}
+
+export function useRemoveMember(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { memberId: string; reason?: string }) =>
+      apiRequest(`/admin/events/${eventId}/members/${payload.memberId}/remove`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: payload.reason }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'registration', eventId] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'teams', eventId] });
+    },
+  });
+}
+
+export function useDeactivateMember(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { memberId: string; reason?: string }) =>
+      apiRequest(`/admin/events/${eventId}/members/${payload.memberId}/deactivate`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: payload.reason }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'registration', eventId] });
+    },
+  });
+}
+
+export function useResetMemberPassword(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { memberId: string; newPassword: string }) =>
+      apiRequest(`/admin/events/${eventId}/members/${payload.memberId}/reset-password`, {
+        method: 'POST',
+        body: JSON.stringify({ newPassword: payload.newPassword }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'registration', eventId] });
+    },
+  });
 }

@@ -13,6 +13,7 @@ const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export interface TeamAuthenticatedRequest extends Request {
   team?: ValidatedTeamSession['team'];
+  teamMember?: ValidatedTeamSession['member'];
   teamSessionId?: string;
   __validatedTeamSession?: ValidatedTeamSession;
 }
@@ -54,6 +55,7 @@ export class TeamAuthGuard implements CanActivate {
     }
 
     req.team = validated.team;
+    req.teamMember = validated.member;
     req.teamSessionId = validated.sessionId;
     return true;
   }
