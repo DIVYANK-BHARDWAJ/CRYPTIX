@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CurrentClueResponse,
   EventStatusResponse,
+  GameplayStateResponse,
   InvestigationNotebookResponse,
   ParticipantResultResponse,
   SubmitAnswerResponse,
@@ -36,43 +37,79 @@ export function notifyTabsProgressChanged(): void {
   channel.close();
 }
 
-export function useEventStatus(fastPoll = false) {
+export function useGameplayState(enabled: boolean) {
+  const qc = useQueryClient();
+  const lastRevRef = useRef<string | null>(null);
+
+  const query = useQuery({
+    queryKey: ['clues', 'state'],
+    queryFn: () => apiRequest<GameplayStateResponse>('/clues/state'),
+    enabled,
+    refetchInterval: () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return 30_000;
+      }
+      return jitterMs(12_000);
+    },
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
+  });
+
+  useEffect(() => {
+    if (!query.data) return;
+    const rev = `${query.data.state}:${query.data.eventRevision}:${query.data.teamRevision}`;
+    if (lastRevRef.current !== null && lastRevRef.current !== rev) {
+      void qc.invalidateQueries({ queryKey: ['clues', 'current'] });
+      void qc.invalidateQueries({ queryKey: ['teams', 'me', 'progress'] });
+      void qc.invalidateQueries({ queryKey: ['teams', 'me', 'notebook'] });
+      void qc.invalidateQueries({ queryKey: ['event', 'status'] });
+    }
+    lastRevRef.current = rev;
+  }, [query.data, qc]);
+
+  return query;
+}
+
+export function useEventStatus(fastPoll = false, enablePoll = true) {
   return useQuery({
     queryKey: ['event', 'status'],
     queryFn: () => apiRequest<EventStatusResponse>('/event/status'),
     refetchInterval: () => {
+      if (!enablePoll) return false;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return 30_000;
       }
       return jitterMs(fastPoll ? 5000 : 15_000);
     },
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: enablePoll,
     refetchOnWindowFocus: false,
   });
 }
 
-export function useCurrentClue(enabled: boolean) {
+export function useCurrentClue(enabled: boolean, enablePoll = true) {
   return useQuery({
     queryKey: ['clues', 'current'],
     queryFn: () => apiRequest<CurrentClueResponse>('/clues/current'),
     enabled,
     refetchInterval: () => {
+      if (!enablePoll) return false;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return 25_000;
       }
       return jitterMs(10_000);
     },
-    refetchIntervalInBackground: true,
+    refetchIntervalInBackground: enablePoll,
     refetchOnWindowFocus: false,
   });
 }
 
-export function useTeamProgress(enabled: boolean) {
+export function useTeamProgress(enabled: boolean, enablePoll = true) {
   return useQuery({
     queryKey: ['teams', 'me', 'progress'],
     queryFn: () => apiRequest<TeamProgressResponse>('/teams/me/progress'),
     enabled,
     refetchInterval: () => {
+      if (!enablePoll) return false;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return false;
       }

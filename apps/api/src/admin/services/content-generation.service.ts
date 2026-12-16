@@ -150,6 +150,57 @@ export class ContentGenerationService {
     return { eventId: event.id, importedClues: createdClues.length, clues: createdClues };
   }
 
+  async enqueueAsyncVariantGeneration(
+    eventId: string,
+    adminId?: string,
+    options?: { regenerate?: boolean; concurrency?: number },
+  ): Promise<ContentGenerationJobDto> {
+    const event = await this.ensureEventEditable(eventId);
+    const clues = await this.prisma.clue.findMany({
+      where: { eventId: event.id, status: ClueStatus.PUBLISHED },
+      select: { id: true },
+    });
+    if (clues.length !== event.expectedClueCount) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.READINESS_FAILED,
+        `Expected ${event.expectedClueCount} published clues, found ${clues.length}`,
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    const teams = await this.prisma.team.findMany({
+      where: { eventId: event.id, status: { not: TeamStatus.DISQUALIFIED } },
+      select: { id: true },
+    });
+    if (teams.length === 0) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.TEAM_NOT_FOUND,
+        'No eligible teams registered for variant generation',
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    const job = await this.prisma.contentGenerationJob.create({
+      data: {
+        eventId: event.id,
+        contentVersion: event.contentVersion,
+        status: ContentGenerationJobStatus.PENDING,
+        totalTeams: teams.length,
+      },
+    });
+
+    setImmediate(() => {
+      void this.generateVariantsForEvent(eventId, adminId, {
+        regenerate: options?.regenerate,
+        concurrency: options?.concurrency ?? 2,
+      }).catch((err) => {
+        this.logger.error(`Async generation job ${job.id} failed`, err);
+      });
+    });
+
+    return this.toJobDto(job);
+  }
+
   async generateVariantsForEvent(
     eventId: string,
     adminId?: string,

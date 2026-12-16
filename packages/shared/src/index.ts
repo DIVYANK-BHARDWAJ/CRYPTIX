@@ -701,6 +701,27 @@ export interface CurrentClueResponse {
   };
 }
 
+export interface GameplayStateResponse {
+  state: CurrentClueState;
+  eventRevision: number;
+  teamRevision: string;
+  notebookRevision: number;
+  currentClueOrder: number;
+  team: {
+    teamName: string;
+    score: number;
+    solvedCount: number;
+    status: string;
+  };
+  timing: {
+    serverNow: string;
+    remainingMilliseconds: number;
+    startedAt: string | null;
+    endsAt: string | null;
+    eventStatus: EventStatus;
+  };
+}
+
 export type AnswerSubmissionOutcome = 'CORRECT' | 'INCORRECT' | 'FINISHED';
 
 export interface SubmitAnswerResponse {

@@ -10,6 +10,7 @@ import {
   CurrentClueResponse,
   CurrentClueState,
   EventStatus as SharedEventStatus,
+  GameplayStateResponse,
   ResourceDownloadUrlResponse,
 } from '@cryptix/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -32,6 +33,103 @@ export class CluesController {
     private readonly cache: SharedCacheService,
   ) {}
 
+  @Get('state')
+  @Throttle({ default: { limit: 180, ttl: 60000 } })
+  @ApiOperation({ summary: 'Lightweight consolidated gameplay state and revisions for adaptive polling' })
+  async getGameplayState(
+    @CurrentTeam() authTeam: ValidatedTeamSession['team'],
+  ): Promise<GameplayStateResponse> {
+    const serverNow = new Date();
+    const solvedCount = authTeam.solvedCount ?? 0;
+
+    const eventRaw = await this.cache.getOrSet(
+      `cryptix:event-meta:${authTeam.eventId}`,
+      1500,
+      async () => {
+        const ev = await this.prisma.event.findUnique({
+          where: { id: authTeam.eventId },
+          select: {
+            id: true,
+            status: true,
+            version: true,
+            durationSeconds: true,
+            expectedClueCount: true,
+            startedAt: true,
+            endsAt: true,
+            pausedAt: true,
+            completedAt: true,
+            totalPausedMilliseconds: true,
+          },
+        });
+        if (!ev) return null;
+        return {
+          ...ev,
+          startedAt: ev.startedAt ? ev.startedAt.toISOString() : null,
+          endsAt: ev.endsAt ? ev.endsAt.toISOString() : null,
+          pausedAt: ev.pausedAt ? ev.pausedAt.toISOString() : null,
+          completedAt: ev.completedAt ? ev.completedAt.toISOString() : null,
+        };
+      },
+    );
+
+    const event = eventRaw
+      ? {
+          ...eventRaw,
+          startedAt: eventRaw.startedAt ? new Date(eventRaw.startedAt) : null,
+          endsAt: eventRaw.endsAt ? new Date(eventRaw.endsAt) : null,
+          pausedAt: eventRaw.pausedAt ? new Date(eventRaw.pausedAt) : null,
+          completedAt: eventRaw.completedAt ? new Date(eventRaw.completedAt) : null,
+        }
+      : null;
+
+    if (!event) {
+      return {
+        state: 'CANCELLED',
+        eventRevision: 0,
+        teamRevision: `${authTeam.currentClueOrder}:${authTeam.score}:${authTeam.status}`,
+        notebookRevision: solvedCount,
+        currentClueOrder: authTeam.currentClueOrder,
+        team: {
+          teamName: authTeam.teamName,
+          score: authTeam.score,
+          solvedCount,
+          status: authTeam.status,
+        },
+        timing: {
+          serverNow: serverNow.toISOString(),
+          remainingMilliseconds: 0,
+          startedAt: null,
+          endsAt: null,
+          eventStatus: SharedEventStatus.CANCELLED,
+        },
+      };
+    }
+
+    const timingDto = this.clockService.buildTimingDto(event, serverNow);
+    const state = this.resolveState(authTeam.status, event.status, serverNow, event.endsAt);
+
+    return {
+      state,
+      eventRevision: event.version ?? 1,
+      teamRevision: `${authTeam.currentClueOrder}:${authTeam.score}:${authTeam.status}`,
+      notebookRevision: solvedCount,
+      currentClueOrder: authTeam.currentClueOrder,
+      team: {
+        teamName: authTeam.teamName,
+        score: authTeam.score,
+        solvedCount,
+        status: authTeam.status,
+      },
+      timing: {
+        serverNow: timingDto.serverNow,
+        remainingMilliseconds: timingDto.remainingMilliseconds,
+        startedAt: timingDto.startedAt,
+        endsAt: timingDto.endsAt,
+        eventStatus: timingDto.status,
+      },
+    };
+  }
+
   @Get('current')
   @Throttle({ default: { limit: 120, ttl: 60000 } })
   @ApiOperation({ summary: 'Retrieve the authenticated team current authorized clue' })
@@ -50,6 +148,7 @@ export class CluesController {
           select: {
             id: true,
             status: true,
+            version: true,
             durationSeconds: true,
             expectedClueCount: true,
             startedAt: true,

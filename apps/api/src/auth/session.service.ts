@@ -58,6 +58,8 @@ export class SessionService {
     string,
     { value: ValidatedTeamSession; expiresAt: number }
   >();
+  private cacheHits = 0;
+  private cacheMisses = 0;
   private static readonly SESSION_CACHE_TTL_MS = 2000;
   private static readonly SESSION_CACHE_MAX_ENTRIES = 2000;
 
@@ -175,8 +177,10 @@ export class SessionService {
     const tokenHash = this.hashToken(rawToken);
     const cached = this.teamSessionCache.get(tokenHash);
     if (cached && cached.expiresAt > Date.now()) {
+      this.cacheHits++;
       return cached.value;
     }
+    this.cacheMisses++;
 
     const session = await this.prisma.session.findUnique({
       where: { tokenHash },
@@ -321,6 +325,16 @@ export class SessionService {
         this.teamSessionCache.delete(k);
       }
     }
+  }
+
+  getCacheStats() {
+    return {
+      entries: this.teamSessionCache.size,
+      maxEntries: SessionService.SESSION_CACHE_MAX_ENTRIES,
+      ttlMs: SessionService.SESSION_CACHE_TTL_MS,
+      hits: this.cacheHits,
+      misses: this.cacheMisses,
+    };
   }
 
   async purgeExpiredSessions(): Promise<number> {

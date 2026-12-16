@@ -33,6 +33,7 @@ import {
   useBroadcastProgressSync,
   useCurrentClue,
   useEventStatus,
+  useGameplayState,
   useSubmitAnswer,
   useTeamNotebook,
   useTeamProgress,
@@ -47,15 +48,16 @@ export function InvestigationWorkspacePage() {
 
   useBroadcastProgressSync(Boolean(team));
 
+  useGameplayState(Boolean(team));
   const {
     data: clueData,
     isLoading: clueLoading,
     isError: clueError,
     refetch: refetchClue,
     dataUpdatedAt,
-  } = useCurrentClue(Boolean(team));
-  const { data: progress, refetch: refetchProgress } = useTeamProgress(Boolean(team));
-  const { data: eventStatus, refetch: refetchEvent } = useEventStatus(true);
+  } = useCurrentClue(Boolean(team), false);
+  const { data: progress, refetch: refetchProgress } = useTeamProgress(Boolean(team), false);
+  const { data: eventStatus, refetch: refetchEvent } = useEventStatus(false, false);
   const { data: notebook } = useTeamNotebook(Boolean(team));
   const submitMutation = useSubmitAnswer();
 

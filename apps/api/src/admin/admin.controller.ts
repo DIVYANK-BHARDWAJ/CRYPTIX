@@ -57,8 +57,11 @@ import { AdminCluesService } from './services/admin-clues.service';
 import { AdminEventsService } from './services/admin-events.service';
 import { AdminOperationsService, ExportType } from './services/admin-operations.service';
 import { AdminRegistrationService } from './services/admin-registration.service';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { AdminTeamsService } from './services/admin-teams.service';
 import { ContentGenerationService } from './services/content-generation.service';
+import { Argon2LimiterService } from '../auth/argon2-limiter.service';
+import { SessionService } from '../auth/session.service';
 
 @ApiTags('Admin')
 @Controller('admin')
@@ -77,7 +80,45 @@ export class AdminController {
     private readonly resultFinalizationService: ResultFinalizationService,
     private readonly contentGenerationService: ContentGenerationService,
     private readonly cache: SharedCacheService,
-  ) {}
+    private readonly argon2Limiter: Argon2LimiterService,
+    private readonly sessionService: SessionService,
+  ) {
+    this.eventLoopDelay.enable();
+  }
+
+  private readonly eventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
+
+  // ==================== RUNTIME METRICS ====================
+
+  @Get('system/metrics')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Get process-level runtime CPU, memory, event-loop, and cache metrics' })
+  getRuntimeMetrics() {
+    const mem = process.memoryUsage();
+    const cpu = process.cpuUsage();
+    return {
+      timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.round(process.uptime()),
+      memoryBytes: {
+        rss: mem.rss,
+        heapTotal: mem.heapTotal,
+        heapUsed: mem.heapUsed,
+        external: mem.external,
+        arrayBuffers: mem.arrayBuffers,
+      },
+      cpuMicroseconds: {
+        user: cpu.user,
+        system: cpu.system,
+      },
+      eventLoopDelayMs: {
+        p50: Number((this.eventLoopDelay.percentile(50) / 1e6).toFixed(2)),
+        p95: Number((this.eventLoopDelay.percentile(95) / 1e6).toFixed(2)),
+        max: Number((this.eventLoopDelay.max / 1e6).toFixed(2)),
+      },
+      argon2: this.argon2Limiter.getStats(),
+      sessionCache: this.sessionService.getCacheStats(),
+    };
+  }
 
   // ==================== DASHBOARD ====================
 
@@ -648,6 +689,20 @@ export class AdminController {
     @CurrentAdmin() admin: ValidatedAdminSession['admin'],
   ) {
     return this.contentGenerationService.generateVariantsForEvent(eventId, admin.id, {
+      regenerate: regenerate === 'true',
+    });
+  }
+
+  @Post('events/:eventId/variants/generate-async')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Queue durable PostgreSQL-tracked variant generation job (202 Accepted)' })
+  generateVariantsAsync(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Query('regenerate') regenerate: string | undefined,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+  ) {
+    return this.contentGenerationService.enqueueAsyncVariantGeneration(eventId, admin.id, {
       regenerate: regenerate === 'true',
     });
   }

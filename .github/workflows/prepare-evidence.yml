@@ -1,0 +1,60 @@
+name: CRYPTIX — Pre-Event Evidence Preparation
+
+on:
+  workflow_dispatch:
+    inputs:
+      event_id:
+        description: 'Target Event UUID'
+        required: true
+        type: string
+      action:
+        description: 'Operation to execute (generate | verify | readiness)'
+        required: true
+        default: 'generate'
+        type: choice
+        options:
+          - generate
+          - verify
+          - readiness
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: pip install --no-cache-dir pymupdf pillow reportlab
+      - name: Install workspace dependencies
+        run: npm ci --workspace=@cryptix/shared --workspace=@cryptix/api --include-workspace-root
+      - name: Build shared & generate Prisma client
+        run: npm --workspace=@cryptix/shared run build && npm --workspace=@cryptix/api run db:generate
+      - name: Execute preparation job
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_FORCE_PATH_STYLE: 'true'
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          ANSWER_HMAC_SECRET: ${{ secrets.ANSWER_HMAC_SECRET }}
+          VARIANT_SEED_SECRET: ${{ secrets.VARIANT_SEED_SECRET }}
+        run: |
+          if [ "${{ inputs.action }}" = "generate" ]; then
+            npm run content:generate -- --eventId "${{ inputs.event_id }}"
+          elif [ "${{ inputs.action }}" = "verify" ]; then
+            npm run content:verify -- --eventId "${{ inputs.event_id }}"
+          else
+            npm run content:readiness -- --eventId "${{ inputs.event_id }}"
+          fi
