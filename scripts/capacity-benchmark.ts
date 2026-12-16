@@ -681,6 +681,162 @@ async function main() {
     else if (suiteArg === 'boundary') await runBoundary(prisma, env, usersArg, repeatsArg);
     else if (suiteArg === 'categories') await runCategories(prisma, env);
     else if (suiteArg === 'sustained') await runSustained(prisma, env, usersArg, minsArg);
+    else if (suiteArg === 'consolidated') {
+      // Phase 08.1 5 req/min/device consolidated /clues/state sustained test
+      const { event, clues, allUsers } = await createSyntheticEvent(
+        prisma,
+        env,
+        `cons_${usersArg}u_${minsArg}m`,
+        usersArg,
+        usersArg,
+        2,
+      );
+      const readLat: number[] = [];
+      const subLat: number[] = [];
+      let readOk = 0;
+      let readErr = 0;
+      let subOk = 0;
+      let subErr = 0;
+      const perMinute: Array<{ minute: number; reads: number; readP95: number; err: number }> = [];
+      const endAt = Date.now() + minsArg * 60_000;
+      let currentMinute = 0;
+      let minLat: number[] = [];
+      let minErr = 0;
+
+      // Also create temp admin to sample /admin/system/metrics
+      const aPass = `MetAdmin!${Date.now().toString().slice(-5)}`;
+      const aHash = await argon2.hash(aPass, { type: argon2.argon2id });
+      const aRow = await prisma.adminUser.create({
+        data: { username: `met_admin_${Date.now().toString().slice(-5)}`, passwordHash: aHash, isActive: true },
+      });
+      let aCookie = '';
+      try {
+        const al = await fetch(`${API_BASE}/auth/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: FRONTEND_ORIGIN },
+          body: JSON.stringify({ username: aRow.username, password: aPass }),
+        });
+        const ac = extractCookies(al);
+        aCookie = cookieHeader(ac);
+
+        const workers = allUsers.map(async (u, idx) => {
+          await new Promise((r) => setTimeout(r, (idx % 60) * 180));
+          const cookie = `cryptix_team_session=${u.rawToken}; cryptix_team_csrf=${u.csrfToken}`;
+          // Initial page mount fetches /clues/current once
+          for (const ep of ['/clues/current', '/teams/me/progress']) {
+            const t0 = performance.now();
+            try {
+              const r = await fetch(`${API_BASE}${ep}`, {
+                headers: { Origin: FRONTEND_ORIGIN, Cookie: cookie },
+                signal: AbortSignal.timeout(15000),
+              });
+              const ms = performance.now() - t0;
+              readLat.push(ms);
+              minLat.push(ms);
+              if (r.status === 200) readOk++;
+              else { readErr++; minErr++; }
+            } catch {
+              const ms = performance.now() - t0;
+              readLat.push(ms);
+              minLat.push(ms);
+              readErr++;
+              minErr++;
+            }
+          }
+
+          let tick = 0;
+          while (Date.now() < endAt) {
+            const t0 = performance.now();
+            try {
+              const r = await fetch(`${API_BASE}/clues/state`, {
+                headers: { Origin: FRONTEND_ORIGIN, Cookie: cookie },
+                signal: AbortSignal.timeout(15000),
+              });
+              const ms = performance.now() - t0;
+              readLat.push(ms);
+              minLat.push(ms);
+              if (r.status === 200) readOk++;
+              else { readErr++; minErr++; }
+            } catch {
+              const ms = performance.now() - t0;
+              readLat.push(ms);
+              minLat.push(ms);
+              readErr++;
+              minErr++;
+            }
+
+            if (tick === 2) {
+              const t1 = performance.now();
+              try {
+                const sr = await fetch(`${API_BASE}/clues/answer`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Origin: FRONTEND_ORIGIN,
+                    Cookie: cookie,
+                    'X-CSRF-Token': u.csrfToken,
+                  },
+                  body: JSON.stringify({ clueId: clues[0].id, answer: clues[0].answer, requestId: crypto.randomUUID() }),
+                  signal: AbortSignal.timeout(15000),
+                });
+                subLat.push(performance.now() - t1);
+                if (sr.status === 200) subOk++;
+                else subErr++;
+              } catch {
+                subLat.push(performance.now() - t1);
+                subErr++;
+              }
+            }
+            tick++;
+            await new Promise((r) => setTimeout(r, 11500 + (idx % 12) * 120));
+          }
+        });
+
+        const ticker = setInterval(() => {
+          currentMinute++;
+          const s = stats(minLat);
+          const snap = { minute: currentMinute, reads: s.count, readP95: s.p95, err: minErr };
+          perMinute.push(snap);
+          console.log('CONS_MIN', JSON.stringify(snap));
+          minLat = [];
+          minErr = 0;
+        }, 60_000);
+
+        await Promise.all(workers);
+        clearInterval(ticker);
+
+        const mRes = await fetch(`${API_BASE}/admin/system/metrics`, {
+          headers: { Origin: FRONTEND_ORIGIN, Cookie: aCookie },
+        });
+        const metrics = mRes.status === 200 ? await mRes.json() : null;
+        const dbTeams = await prisma.team.findMany({
+          where: { eventId: event.id },
+          select: { score: true, _count: { select: { solves: true } } },
+        });
+        const integrityErrors = dbTeams.filter((t) => t.score !== t._count.solves * 100).length;
+        console.log(
+          'CONS_SUMMARY',
+          JSON.stringify({
+            users: usersArg,
+            minutes: minsArg,
+            readOk,
+            readErr,
+            subOk,
+            subErr,
+            integrityErrors,
+            read: stats(readLat),
+            sub: stats(subLat),
+            perMinute,
+            metrics,
+          }),
+        );
+      } finally {
+        await prisma.session.deleteMany({ where: { adminId: aRow.id } });
+        await prisma.adminAuditLog.deleteMany({ where: { adminId: aRow.id } });
+        await prisma.adminUser.deleteMany({ where: { id: aRow.id } });
+        await cleanupEvent(prisma, event.id);
+      }
+    }
     else if (suiteArg === 'ev_and_admin') {
       // Evidence generation capacity (1, 5, 13 teams) + Evidence download (10, 25 users) + Admin under load
       const runId = Date.now().toString().slice(-5);
