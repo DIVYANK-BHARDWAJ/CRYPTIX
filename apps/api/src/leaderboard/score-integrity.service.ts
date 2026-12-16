@@ -56,11 +56,11 @@ export class ScoreIntegrityService {
         });
       }
 
-      if (team.currentClueOrder !== agg.count + 1) {
+      if (team.currentClueOrder < 1) {
         issues.push({
           teamId: team.id,
           teamCode: team.teamCode,
-          issue: `Team.currentClueOrder (${team.currentClueOrder}) != solvedCount + 1 (${agg.count + 1})`,
+          issue: `Team.currentClueOrder (${team.currentClueOrder}) must be >= 1`,
           cachedScore: team.score,
           authoritativeScore: agg.points,
         });

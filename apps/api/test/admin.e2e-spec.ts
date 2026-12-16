@@ -329,6 +329,12 @@ describe('CRYPTIX Phase 03 Admin Command Center & Concurrency (e2e)', () => {
       .set('X-CSRF-Token', admin.csrf)
       .expect(200);
 
+    await request(app.getHttpServer())
+      .post(`/api/v1/admin/events/${eventId}/clues/${c1.body.id}/release`)
+      .set('Cookie', admin.cookies)
+      .set('X-CSRF-Token', admin.csrf)
+      .expect(200);
+
     // Live configuration is immutable
     await request(app.getHttpServer())
       .patch(`/api/v1/admin/events/${eventId}`)

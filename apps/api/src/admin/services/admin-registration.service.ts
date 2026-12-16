@@ -373,6 +373,7 @@ export class AdminRegistrationService {
       });
     });
 
+    this.sessionService.invalidateMemberCache(memberId);
     return { memberId, status: TeamMemberStatus.REMOVED };
   }
 
@@ -429,6 +430,7 @@ export class AdminRegistrationService {
       });
     });
 
+    this.sessionService.invalidateMemberCache(memberId);
     return { memberId, status: TeamMemberStatus.DEACTIVATED };
   }
 
@@ -481,6 +483,7 @@ export class AdminRegistrationService {
       });
     });
 
+    this.sessionService.invalidateMemberCache(member.id);
     return { memberId: member.id, reset: true };
   }
 

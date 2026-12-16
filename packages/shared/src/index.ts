@@ -578,8 +578,12 @@ export interface AdminAuditLogDto {
   occurredAt: string;
 }
 
+export type ClueReleaseStatus = 'LOCKED' | 'RELEASED' | 'CLOSED';
+
 export type CurrentClueState =
   | 'WAITING'
+  | 'WAITING_FOR_QUESTION'
+  | 'SOLVED_WAITING'
   | 'ACTIVE'
   | 'PAUSED'
   | 'FINISHED'
@@ -707,6 +711,11 @@ export interface GameplayStateResponse {
   teamRevision: string;
   notebookRevision: number;
   currentClueOrder: number;
+  releasedClueId: string | null;
+  releasedClueOrder: number | null;
+  releasedAt: string | null;
+  questionElapsedMilliseconds: number;
+  solvedCurrentQuestion: boolean;
   team: {
     teamName: string;
     score: number;
@@ -720,6 +729,36 @@ export interface GameplayStateResponse {
     endsAt: string | null;
     eventStatus: EventStatus;
   };
+}
+
+export interface AdminQuestionControlItemDto {
+  clueId: string;
+  order: number;
+  title: string;
+  points: number;
+  publicationStatus: string;
+  releaseStatus: ClueReleaseStatus;
+  releasedAt: string | null;
+  closedAt: string | null;
+  questionElapsedMilliseconds: number;
+  eligibleTeams: number;
+  submittedTeams: number;
+  solvedTeams: number;
+  unsolvedTeams: number;
+  notSubmittedTeams: number;
+  incorrectAttempts: number;
+  averageSolveDurationMs: number | null;
+  fastestSolveDurationMs: number | null;
+  completionRatePct: number;
+}
+
+export interface AdminQuestionControlResponse {
+  eventId: string;
+  eventStatus: EventStatus;
+  remainingMilliseconds: number;
+  currentlyReleasedClueId: string | null;
+  currentlyReleasedOrder: number | null;
+  questions: AdminQuestionControlItemDto[];
 }
 
 export type AnswerSubmissionOutcome = 'CORRECT' | 'INCORRECT' | 'FINISHED';

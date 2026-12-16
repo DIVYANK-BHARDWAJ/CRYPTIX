@@ -1,7 +1,38 @@
 import type { ApiErrorResponse } from '@cryptix/shared';
 
-const API_BASE_URL =
+const DEFAULT_API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || '/api/v1';
+
+const ALLOWED_FAILOVER_ORIGINS: Record<'primary' | 'backup', string> = {
+  primary: 'https://cryptix-api.onrender.com/api/v1',
+  backup: 'https://cryptix-api-backup.onrender.com/api/v1',
+};
+
+const API_ENDPOINT_STORAGE_KEY = 'cryptix_api_endpoint';
+
+export function getApiBaseUrl(): string {
+  if (typeof window === 'undefined') {
+    return DEFAULT_API_BASE_URL;
+  }
+
+  try {
+    const param = new URLSearchParams(window.location.search).get('api');
+    if (param === 'backup' || param === 'primary') {
+      window.sessionStorage.setItem(API_ENDPOINT_STORAGE_KEY, param);
+    }
+    const override = window.sessionStorage.getItem(API_ENDPOINT_STORAGE_KEY);
+    if (override === 'backup') {
+      return ALLOWED_FAILOVER_ORIGINS.backup;
+    }
+    if (override === 'primary' && import.meta.env.VITE_API_BASE_URL) {
+      return ALLOWED_FAILOVER_ORIGINS.primary;
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
+  }
+
+  return DEFAULT_API_BASE_URL;
+}
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const memoryCsrfTokens: Record<string, string> = {};
@@ -46,7 +77,7 @@ export async function apiRequest<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const url = `${API_BASE_URL}${normalizedPath}`;
+  const url = `${getApiBaseUrl()}${normalizedPath}`;
   const method = (options.method ?? 'GET').toUpperCase();
 
   const headers: Record<string, string> = {

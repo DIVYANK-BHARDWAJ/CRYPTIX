@@ -129,6 +129,8 @@ describe('Self-Service Team Registration & Collaborative Gameplay (e2e)', () => 
         questionText: `Investigate case ${order}`,
         points: 100,
         status: ClueStatus.PUBLISHED,
+        releaseStatus: order === 1 ? 'RELEASED' : 'LOCKED',
+        releasedAt: order === 1 ? new Date() : null,
       },
     });
 
@@ -429,7 +431,7 @@ describe('Self-Service Team Registration & Collaborative Gameplay (e2e)', () => 
       .set('Cookie', `${TEAM_SESSION_COOKIE}=${m2Cookie}`)
       .expect(200);
     expect(prog2.body.score).toBe(100);
-    expect(prog2.body.currentClueOrder).toBe(2);
+    expect(prog2.body.currentClueOrder).toBe(1);
 
     const nb2 = await request(app.getHttpServer())
       .get('/api/v1/teams/me/notebook')

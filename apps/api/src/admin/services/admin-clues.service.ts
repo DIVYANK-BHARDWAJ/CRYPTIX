@@ -3,23 +3,29 @@ import {
   AnswerNormalizationMode,
   AuditActorType,
   ClueDifficulty,
+  ClueReleaseStatus,
   ClueStatus,
   EventStatus,
   Prisma,
+  TeamStatus,
 } from '@prisma/client';
 import {
   AdminClueDto,
+  AdminQuestionControlResponse,
   AnswerFieldInputType as SharedInputType,
   AnswerFieldValidationType as SharedValidationType,
   AnswerNormalizationMode as SharedNormalizationMode,
   ClueDifficulty as SharedClueDifficulty,
   ClueStatus as SharedClueStatus,
   CRYPTIX_ERROR_CODES,
+  EventStatus as SharedEventStatus,
 } from '@cryptix/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SharedCacheService } from '../../common/cache/shared-cache.service';
 import { CryptixHttpException } from '../../common/exceptions/cryptix.exception';
 import { AnswerNormalizationService } from '../../clues/answer-normalization.service';
 import { AnswerValidationService } from '../../clues/answer-validation.service';
+import { CompetitionClockService } from '../../events/competition-clock.service';
 import { CreateClueDto, UpdateClueDto } from '../dto/admin.dto';
 
 @Injectable()
@@ -28,7 +34,17 @@ export class AdminCluesService {
     private readonly prisma: PrismaService,
     private readonly normalizationService: AnswerNormalizationService,
     private readonly validationService: AnswerValidationService,
+    private readonly clockService: CompetitionClockService,
+    private readonly cache: SharedCacheService,
   ) {}
+
+  private async invalidateReleaseCache(eventId: string): Promise<void> {
+    await Promise.all([
+      this.cache.del(`cryptix:event-meta:${eventId}`),
+      this.cache.del(`cryptix:released-clue:${eventId}`),
+      this.cache.del(`cryptix:released-clue-full:${eventId}`),
+    ]);
+  }
 
   private toClueDto(clue: {
     id: string;
@@ -707,6 +723,293 @@ export class AdminCluesService {
       accepted,
       normalizationMode:
         clue.answerNormalizationMode as unknown as SharedNormalizationMode,
+    };
+  }
+
+  async releaseClue(
+    eventId: string,
+    clueId: string,
+    adminId: string,
+    correlationId?: string,
+  ): Promise<AdminQuestionControlResponse> {
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId}::uuid FOR UPDATE`;
+      const event = await tx.event.findUnique({ where: { id: eventId } });
+      if (!event) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.EVENT_NOT_FOUND,
+          'Event not found',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      if (event.status !== EventStatus.LIVE) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.INVALID_EVENT_TRANSITION,
+          `Questions can only be released when event is LIVE (current: ${event.status})`,
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const clues = await tx.clue.findMany({
+        where: { eventId, status: ClueStatus.PUBLISHED },
+        orderBy: { order: 'asc' },
+      });
+      const target = clues.find((c) => c.id === clueId);
+      if (!target) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.CLUE_NOT_FOUND,
+          'Published question not found in this event',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      if (target.releaseStatus === ClueReleaseStatus.RELEASED) {
+        return; // Idempotent retry
+      }
+      if (target.releaseStatus !== ClueReleaseStatus.LOCKED) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.INVALID_EVENT_TRANSITION,
+          `Question Q${target.order} is already ${target.releaseStatus} and cannot be reopened`,
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const activeOther = clues.find((c) => c.releaseStatus === ClueReleaseStatus.RELEASED);
+      if (activeOther) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.INVALID_EVENT_TRANSITION,
+          `Close Question Q${activeOther.order} before releasing Question Q${target.order}`,
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const unclosedPrior = clues.find(
+        (c) => c.order < target.order && c.releaseStatus !== ClueReleaseStatus.CLOSED,
+      );
+      if (unclosedPrior) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.INVALID_EVENT_TRANSITION,
+          `Question Q${unclosedPrior.order} must be released and closed before releasing Question Q${target.order}`,
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      await tx.clue.update({
+        where: { id: target.id },
+        data: {
+          releaseStatus: ClueReleaseStatus.RELEASED,
+          releasedAt: now,
+          releasedByAdminId: adminId,
+        },
+      });
+
+      await tx.event.update({
+        where: { id: eventId },
+        data: { version: { increment: 1 } },
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          actorType: AuditActorType.ADMIN,
+          adminId,
+          eventId,
+          action: 'QUESTION_RELEASED',
+          targetType: 'Clue',
+          targetId: target.id,
+          changes: { order: target.order, title: target.title },
+          correlationId,
+        },
+      });
+    });
+
+    await this.invalidateReleaseCache(eventId);
+    return this.getQuestionControlSummary(eventId);
+  }
+
+  async closeClue(
+    eventId: string,
+    clueId: string,
+    adminId: string,
+    correlationId?: string,
+  ): Promise<AdminQuestionControlResponse> {
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId}::uuid FOR UPDATE`;
+      const target = await tx.clue.findFirst({
+        where: { id: clueId, eventId },
+      });
+      if (!target) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.CLUE_NOT_FOUND,
+          'Question not found in this event',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      if (target.releaseStatus === ClueReleaseStatus.CLOSED) {
+        return; // Idempotent retry
+      }
+      if (target.releaseStatus !== ClueReleaseStatus.RELEASED) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.INVALID_EVENT_TRANSITION,
+          `Only a RELEASED question can be closed (current: ${target.releaseStatus})`,
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const [eligibleTeams, solvedTeams] = await Promise.all([
+        tx.team.count({ where: { eventId, status: { not: TeamStatus.DISQUALIFIED } } }),
+        tx.solve.count({ where: { eventId, clueId: target.id } }),
+      ]);
+
+      await tx.clue.update({
+        where: { id: target.id },
+        data: {
+          releaseStatus: ClueReleaseStatus.CLOSED,
+          closedAt: now,
+          closedByAdminId: adminId,
+        },
+      });
+
+      await tx.event.update({
+        where: { id: eventId },
+        data: { version: { increment: 1 } },
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          actorType: AuditActorType.ADMIN,
+          adminId,
+          eventId,
+          action: 'QUESTION_CLOSED',
+          targetType: 'Clue',
+          targetId: target.id,
+          changes: {
+            order: target.order,
+            solvedTeams,
+            unsolvedZeroMarkTeams: Math.max(0, eligibleTeams - solvedTeams),
+          },
+          correlationId,
+        },
+      });
+    });
+
+    await this.invalidateReleaseCache(eventId);
+    return this.getQuestionControlSummary(eventId);
+  }
+
+  async getQuestionControlSummary(eventId: string): Promise<AdminQuestionControlResponse> {
+    const serverNow = new Date();
+    const [event, clues, eligibleTeams, solves, submissions, pauses] = await Promise.all([
+      this.prisma.event.findUnique({ where: { id: eventId } }),
+      this.prisma.clue.findMany({
+        where: { eventId },
+        orderBy: { order: 'asc' },
+      }),
+      this.prisma.team.count({
+        where: { eventId, status: { not: TeamStatus.DISQUALIFIED } },
+      }),
+      this.prisma.solve.findMany({
+        where: { eventId },
+        select: {
+          clueId: true,
+          teamId: true,
+          effectiveSolveDurationMs: true,
+          elapsedMilliseconds: true,
+        },
+      }),
+      this.prisma.submission.findMany({
+        where: { eventId },
+        select: { clueId: true, teamId: true, isCorrect: true },
+      }),
+      this.prisma.eventPause.findMany({
+        where: { eventId },
+        select: { pausedAt: true, resumedAt: true },
+      }),
+    ]);
+
+    if (!event) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.EVENT_NOT_FOUND,
+        'Event not found',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const timing = this.clockService.buildTimingDto(event, serverNow);
+    const computeOverlapPauseMs = (start: Date, end: Date): number => {
+      const s = start.getTime();
+      const e = end.getTime();
+      if (e <= s) return 0;
+      let total = 0;
+      for (const p of pauses) {
+        const ps = p.pausedAt.getTime();
+        const pe = (p.resumedAt ?? serverNow).getTime();
+        const ov = Math.min(e, pe) - Math.max(s, ps);
+        if (ov > 0) total += ov;
+      }
+      return total;
+    };
+
+    const released = clues.find((c) => c.releaseStatus === ClueReleaseStatus.RELEASED) ?? null;
+
+    const questions = clues.map((c) => {
+      const clueSolves = solves.filter((s) => s.clueId === c.id);
+      const clueSubs = submissions.filter((s) => s.clueId === c.id);
+      const submittedTeamIds = new Set(clueSubs.map((s) => s.teamId));
+      const solvedTeams = clueSolves.length;
+      const submittedTeams = submittedTeamIds.size;
+      const unsolvedTeams = Math.max(0, eligibleTeams - solvedTeams);
+      const notSubmittedTeams = Math.max(0, eligibleTeams - submittedTeams);
+      const incorrectAttempts = clueSubs.filter((s) => !s.isCorrect).length;
+      const durations = clueSolves
+        .map((s) => s.effectiveSolveDurationMs ?? s.elapsedMilliseconds)
+        .filter((d) => d >= 0);
+      const averageSolveDurationMs =
+        durations.length > 0
+          ? Math.round(durations.reduce((a, b) => a + b, 0) / durations.length)
+          : null;
+      const fastestSolveDurationMs = durations.length > 0 ? Math.min(...durations) : null;
+      const completionRatePct =
+        eligibleTeams > 0 ? Math.round((solvedTeams / eligibleTeams) * 100) : 0;
+
+      let questionElapsedMilliseconds = 0;
+      if (c.releasedAt) {
+        const endRef = c.closedAt ?? (event.status === EventStatus.PAUSED && event.pausedAt ? event.pausedAt : serverNow);
+        questionElapsedMilliseconds = Math.max(
+          0,
+          endRef.getTime() - c.releasedAt.getTime() - computeOverlapPauseMs(c.releasedAt, endRef),
+        );
+      }
+
+      return {
+        clueId: c.id,
+        order: c.order,
+        title: c.title,
+        points: c.points,
+        publicationStatus: c.status,
+        releaseStatus: c.releaseStatus,
+        releasedAt: c.releasedAt ? c.releasedAt.toISOString() : null,
+        closedAt: c.closedAt ? c.closedAt.toISOString() : null,
+        questionElapsedMilliseconds,
+        eligibleTeams,
+        submittedTeams,
+        solvedTeams,
+        unsolvedTeams,
+        notSubmittedTeams,
+        incorrectAttempts,
+        averageSolveDurationMs,
+        fastestSolveDurationMs,
+        completionRatePct,
+      };
+    });
+
+    return {
+      eventId: event.id,
+      eventStatus: event.status as unknown as SharedEventStatus,
+      remainingMilliseconds: timing.remainingMilliseconds,
+      currentlyReleasedClueId: released?.id ?? null,
+      currentlyReleasedOrder: released?.order ?? null,
+      questions,
     };
   }
 }

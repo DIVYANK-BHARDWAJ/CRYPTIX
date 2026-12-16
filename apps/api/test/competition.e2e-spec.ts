@@ -122,6 +122,8 @@ describe('CRYPTIX Phase 02 Competition Engine, Security & Concurrency (e2e)', ()
           points: 100,
           answerNormalizationMode: AnswerNormalizationMode.TRIM_CASE_INSENSITIVE,
           status: ClueStatus.PUBLISHED,
+          releaseStatus: i === 1 ? 'RELEASED' : 'LOCKED',
+          releasedAt: i === 1 ? now : null,
         },
       });
       const digest = answerValidation.computeDigest(
@@ -380,7 +382,13 @@ describe('CRYPTIX Phase 02 Competition Engine, Security & Concurrency (e2e)', ()
       .expect(200);
     expect(correctRes.body.result).toBe('CORRECT');
     expect(correctRes.body.score).toBe(100);
-    expect(correctRes.body.currentClueOrder).toBe(2);
+    expect(correctRes.body.currentClueOrder).toBe(1);
+
+    const waitingRes = await request(app.getHttpServer())
+      .get('/api/v1/clues/current')
+      .set('Cookie', cookieHeader)
+      .expect(200);
+    expect(waitingRes.body.status).toBe('SOLVED_WAITING');
 
     // Idempotent retry returns exact same outcome without duplicating points
     const retryRes = await request(app.getHttpServer())
@@ -409,7 +417,17 @@ describe('CRYPTIX Phase 02 Competition Engine, Security & Concurrency (e2e)', ()
       .expect(409);
     expect(conflictRes.body.errorCode).toBe('IDEMPOTENCY_CONFLICT');
 
-    // Final clue completion
+    // Admin closes clue 1 and releases clue 2
+    await prisma.clue.update({
+      where: { id: clues[0].id },
+      data: { releaseStatus: 'CLOSED', closedAt: new Date() },
+    });
+    await prisma.clue.update({
+      where: { id: clues[1].id },
+      data: { releaseStatus: 'RELEASED', releasedAt: new Date() },
+    });
+
+    // Second clue solve
     const reqId2 = crypto.randomUUID();
     const finishRes = await request(app.getHttpServer())
       .post('/api/v1/clues/answer')
@@ -421,9 +439,8 @@ describe('CRYPTIX Phase 02 Competition Engine, Security & Concurrency (e2e)', ()
         requestId: reqId2,
       })
       .expect(200);
-    expect(finishRes.body.result).toBe('FINISHED');
+    expect(finishRes.body.result).toBe('CORRECT');
     expect(finishRes.body.score).toBe(200);
-    expect(finishRes.body.completedAt).toBeDefined();
 
     // Completed team cannot score again with a new requestId
     await request(app.getHttpServer())
@@ -448,7 +465,7 @@ describe('CRYPTIX Phase 02 Competition Engine, Security & Concurrency (e2e)', ()
         requestId: reqId2,
       })
       .expect(200);
-    expect(recoverRes.body.result).toBe('FINISHED');
+    expect(recoverRes.body.result).toBe('CORRECT');
     expect(recoverRes.body.submissionId).toBe(finishRes.body.submissionId);
 
     // Verify Team.score === sum of immutable Solve records
@@ -547,7 +564,7 @@ describe('CRYPTIX Phase 02 Competition Engine, Security & Concurrency (e2e)', ()
     const refreshedTeam = await prisma.team.findUniqueOrThrow({ where: { id: team.id } });
     const solveCount = await prisma.solve.count({ where: { teamId: team.id } });
     expect(refreshedTeam.score).toBe(100);
-    expect(refreshedTeam.currentClueOrder).toBe(2);
+    expect(refreshedTeam.currentClueOrder).toBe(1);
     expect(solveCount).toBe(1);
   });
 
@@ -582,7 +599,7 @@ describe('CRYPTIX Phase 02 Competition Engine, Security & Concurrency (e2e)', ()
     expect(submissionCount).toBe(1);
     expect(solveCount).toBe(1);
     expect(refreshedTeam.score).toBe(100);
-    expect(refreshedTeam.currentClueOrder).toBe(2);
+    expect(refreshedTeam.currentClueOrder).toBe(1);
   });
 
   it('Concurrency Test C: 50 independent teams submitting simultaneously', async () => {

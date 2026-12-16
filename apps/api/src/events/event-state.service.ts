@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   AuditActorType,
+  ClueReleaseStatus,
   ClueStatus,
   EventStatus,
   Prisma,
@@ -597,6 +598,16 @@ export class EventStateService {
       await tx.teamMember.deleteMany({ where: { eventId } });
       await tx.team.deleteMany({ where: { eventId } });
       await tx.eventPause.deleteMany({ where: { eventId } });
+      await tx.clue.updateMany({
+        where: { eventId },
+        data: {
+          releaseStatus: ClueReleaseStatus.LOCKED,
+          releasedAt: null,
+          closedAt: null,
+          releasedByAdminId: null,
+          closedByAdminId: null,
+        },
+      });
       if (wipeAuditLogs) {
         await tx.adminAuditLog.deleteMany({ where: { eventId } });
       }

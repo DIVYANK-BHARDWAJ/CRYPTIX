@@ -484,6 +484,52 @@ export class AdminController {
     return this.cluesService.deleteClue(clueId, admin.id, req.correlationId);
   }
 
+  @Get('events/:eventId/question-control')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Get Question Control Centre lifecycle and live per-question statistics' })
+  getQuestionControl(@Param('eventId', new ParseUUIDPipe()) eventId: string) {
+    return this.cluesService.getQuestionControlSummary(eventId);
+  }
+
+  @Post('events/:eventId/clues/:clueId/release')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Release next sequential published question to all eligible teams' })
+  async releaseQuestion(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Param('clueId', new ParseUUIDPipe()) clueId: string,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    const res = await this.cluesService.releaseClue(eventId, clueId, admin.id, req.correlationId);
+    await this.invalidateQuestionReleaseCaches(eventId);
+    return res;
+  }
+
+  @Post('events/:eventId/clues/:clueId/close')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Close currently released question (unsolved teams receive zero marks)' })
+  async closeQuestion(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Param('clueId', new ParseUUIDPipe()) clueId: string,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    const res = await this.cluesService.closeClue(eventId, clueId, admin.id, req.correlationId);
+    await this.invalidateQuestionReleaseCaches(eventId);
+    return res;
+  }
+
+  private async invalidateQuestionReleaseCaches(eventId: string): Promise<void> {
+    await Promise.all([
+      this.invalidateEventStateCache(eventId),
+      this.cache.del(`cryptix:released-clue:${eventId}`),
+      this.cache.del(`cryptix:released-clue-full:${eventId}`),
+      this.cache.del(`cryptix:released-clue-id:${eventId}`),
+    ]);
+  }
+
   @Post('clues/:clueId/publish')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
@@ -558,6 +604,8 @@ export class AdminController {
       'team-progress',
       'submissions',
       'summary',
+      'timing-matrix',
+      'per-question-results',
     ];
     const exportType: ExportType = allowed.includes(type) ? type : 'team-progress';
     const result = await this.operationsService.exportEventCsv(

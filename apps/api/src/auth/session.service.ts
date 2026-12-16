@@ -327,6 +327,14 @@ export class SessionService {
     }
   }
 
+  invalidateMemberCache(memberId: string): void {
+    for (const [k, v] of this.teamSessionCache.entries()) {
+      if (v.value.member?.id === memberId) {
+        this.teamSessionCache.delete(k);
+      }
+    }
+  }
+
   getCacheStats() {
     return {
       entries: this.teamSessionCache.size,

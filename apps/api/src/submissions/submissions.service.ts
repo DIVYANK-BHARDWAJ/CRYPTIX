@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  ClueReleaseStatus,
   ClueStatus,
   EventStatus,
   SubmissionResultStatus,
@@ -208,11 +209,11 @@ export class SubmissionsService {
         }
       }
 
-      // 7. Resolve current authorized clue and verify submitted clueId matches
+      // 7. Resolve currently RELEASED clue for this event and verify submitted clueId matches
       const currentClue = await tx.clue.findFirst({
         where: {
           eventId,
-          order: team.currentClueOrder,
+          releaseStatus: ClueReleaseStatus.RELEASED,
           status: ClueStatus.PUBLISHED,
         },
         include: {
@@ -231,7 +232,24 @@ export class SubmissionsService {
       if (!currentClue || currentClue.id !== dto.clueId) {
         throw new CryptixHttpException(
           CRYPTIX_ERROR_CODES.STALE_CLUE,
-          'Submitted clue is not your current active challenge',
+          'Submitted clue is not currently released for submissions',
+          HttpStatus.CONFLICT,
+        );
+      }
+
+      const alreadySolved = await tx.solve.findUnique({
+        where: {
+          teamId_clueId: {
+            teamId,
+            clueId: currentClue.id,
+          },
+        },
+        select: { id: true },
+      });
+      if (alreadySolved) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.STALE_CLUE,
+          'Your team has already solved this question',
           HttpStatus.CONFLICT,
         );
       }
@@ -403,7 +421,24 @@ export class SubmissionsService {
         };
       }
 
-      // 10. Create immutable Solve record & update Team atomically
+      // 10. Compute effective solving duration (excluding overlapping pauses) & create immutable Solve record
+      const releaseAnchor = currentClue.releasedAt ?? event.startedAt ?? acceptedAt;
+      const overlappingPauses = await tx.eventPause.findMany({
+        where: { eventId, pausedAt: { lt: acceptedAt } },
+        select: { pausedAt: true, resumedAt: true },
+      });
+      let overlapPauseMs = 0;
+      for (const p of overlappingPauses) {
+        const ps = p.pausedAt.getTime();
+        const pe = (p.resumedAt ?? acceptedAt).getTime();
+        const ov = Math.min(acceptedAt.getTime(), pe) - Math.max(releaseAnchor.getTime(), ps);
+        if (ov > 0) overlapPauseMs += ov;
+      }
+      const effectiveSolveDurationMs = Math.max(
+        0,
+        acceptedAt.getTime() - releaseAnchor.getTime() - overlapPauseMs,
+      );
+
       await tx.solve.create({
         data: {
           eventId,
@@ -413,30 +448,18 @@ export class SubmissionsService {
           awardedPoints: currentClue.points,
           firstCorrectAt: acceptedAt,
           elapsedMilliseconds,
+          effectiveSolveDurationMs,
         },
       });
-
-      const nextPublishedClue = await tx.clue.findFirst({
-        where: {
-          eventId,
-          status: ClueStatus.PUBLISHED,
-          order: { gt: currentClue.order },
-        },
-        select: { id: true },
-      });
-
-      const isFinalClue =
-        currentClue.order >= event.expectedClueCount || nextPublishedClue === null;
 
       const updatedTeam = await tx.team.update({
         where: { id: teamId },
         data: {
           score: { increment: currentClue.points },
-          currentClueOrder: currentClue.order + 1,
+          currentClueOrder: currentClue.order,
           startedAt: team.startedAt ?? acceptedAt,
           lastActiveAt: acceptedAt,
-          status: isFinalClue ? TeamStatus.COMPLETED : TeamStatus.ACTIVE,
-          completedAt: isFinalClue ? acceptedAt : null,
+          status: TeamStatus.ACTIVE,
         },
         select: {
           score: true,
@@ -444,18 +467,6 @@ export class SubmissionsService {
           completedAt: true,
         },
       });
-
-      if (isFinalClue) {
-        return {
-          result: 'FINISHED',
-          submissionId: submission.id,
-          requestId: submission.requestId,
-          submittedAt: acceptedAt.toISOString(),
-          awardedPoints: currentClue.points,
-          score: updatedTeam.score,
-          completedAt: updatedTeam.completedAt!.toISOString(),
-        };
-      }
 
       return {
         result: 'CORRECT',

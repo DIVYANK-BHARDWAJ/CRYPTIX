@@ -13,6 +13,7 @@ import {
   TeamStatus as SharedTeamStatus,
 } from '@cryptix/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SessionService } from '../../auth/session.service';
 import { CryptixHttpException } from '../../common/exceptions/cryptix.exception';
 import {
   AdminTeamsQueryDto,
@@ -37,7 +38,10 @@ export interface OneTimeTeamCredential {
 
 @Injectable()
 export class AdminTeamsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sessionService: SessionService,
+  ) {}
 
   async listTeams(query: AdminTeamsQueryDto): Promise<PaginatedResponse<AdminTeamDto>> {
     const page = query.page ?? 1;
@@ -589,6 +593,8 @@ export class AdminTeamsService {
       });
     });
 
+    this.sessionService.invalidateTeamCache(teamId);
+
     return {
       teamId: team.id,
       teamCode: team.teamCode,
@@ -640,6 +646,7 @@ export class AdminTeamsService {
       return res.count;
     });
 
+    this.sessionService.invalidateTeamCache(teamId);
     return { teamId, revokedCount };
   }
 
@@ -725,6 +732,7 @@ export class AdminTeamsService {
       });
     });
 
+    this.sessionService.invalidateTeamCache(teamId);
     return { teamId, status: SharedTeamStatus.DISQUALIFIED };
   }
 }

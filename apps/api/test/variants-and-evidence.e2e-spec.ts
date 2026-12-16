@@ -22,6 +22,7 @@ import { promisify } from 'util';
 import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { AdminCluesService } from '../src/admin/services/admin-clues.service';
 import { ContentGenerationService } from '../src/admin/services/content-generation.service';
 import { EventStateService } from '../src/events/event-state.service';
 import { ReadinessService } from '../src/events/readiness.service';
@@ -32,6 +33,7 @@ const execFileAsync = promisify(execFile);
 describe('Master Prompt 05 — V4 Variants, MinIO Evidence & Structured Submissions (PostgreSQL + MinIO)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let adminCluesService: AdminCluesService;
   let contentService: ContentGenerationService;
   let readinessService: ReadinessService;
   let eventStateService: EventStateService;
@@ -63,6 +65,7 @@ describe('Master Prompt 05 — V4 Variants, MinIO Evidence & Structured Submissi
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
+    adminCluesService = moduleRef.get(AdminCluesService);
     contentService = moduleRef.get(ContentGenerationService);
     readinessService = moduleRef.get(ReadinessService);
     eventStateService = moduleRef.get(EventStateService);
@@ -250,6 +253,8 @@ describe('Master Prompt 05 — V4 Variants, MinIO Evidence & Structured Submissi
   it('starts event, enforces team-specific MinIO signed downloads, and blocks cross-team/future resources', async () => {
     await eventStateService.prepareEvent(eventId, adminId);
     await eventStateService.startEvent(eventId, adminId);
+    const clue1 = await prisma.clue.findFirstOrThrow({ where: { eventId, order: 1 } });
+    await adminCluesService.releaseClue(eventId, clue1.id, adminId);
 
     // Started event rejects variant regeneration
     await expect(contentService.generateVariantsForEvent(eventId, adminId)).rejects.toThrow();
@@ -356,6 +361,16 @@ describe('Master Prompt 05 — V4 Variants, MinIO Evidence & Structured Submissi
 
     // 5. Team B's distinct answer vector is rejected on Team A if different, or solve all 10 cases
     for (let order = 1; order <= 10; order++) {
+      if (order > 1) {
+        const prevClue = await prisma.clue.findFirstOrThrow({
+          where: { eventId, order: order - 1 },
+        });
+        const nextClue = await prisma.clue.findFirstOrThrow({
+          where: { eventId, order },
+        });
+        await adminCluesService.closeClue(eventId, prevClue.id, adminId);
+        await adminCluesService.releaseClue(eventId, nextClue.id, adminId);
+      }
       const cur = await request(app.getHttpServer())
         .get('/api/v1/clues/current')
         .set('Cookie', teamACookie)
@@ -373,7 +388,7 @@ describe('Master Prompt 05 — V4 Variants, MinIO Evidence & Structured Submissi
         })
         .expect(200);
 
-      expect(ansRes.body.result).toBe(order === 10 ? 'FINISHED' : 'CORRECT');
+      expect(ansRes.body.result).toBe('CORRECT');
       expect(ansRes.body.score).toBe(order * 100);
     }
 

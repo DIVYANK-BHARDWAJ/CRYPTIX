@@ -78,6 +78,7 @@ export class LeaderboardService {
           awardedPoints: true,
           firstCorrectAt: true,
           elapsedMilliseconds: true,
+          effectiveSolveDurationMs: true,
         },
       }),
       client.submission.groupBy({
@@ -98,17 +99,19 @@ export class LeaderboardService {
     >();
 
     for (const s of solves) {
+      const solveDuration = s.effectiveSolveDurationMs ?? s.elapsedMilliseconds;
       const existing = solveMap.get(s.teamId);
       if (!existing) {
         solveMap.set(s.teamId, {
           score: s.awardedPoints,
           count: 1,
           lastAt: s.firstCorrectAt,
-          lastElapsedMs: s.elapsedMilliseconds,
+          lastElapsedMs: solveDuration,
         });
       } else {
         existing.score += s.awardedPoints;
         existing.count += 1;
+        existing.lastElapsedMs = (existing.lastElapsedMs ?? 0) + solveDuration;
       }
     }
 

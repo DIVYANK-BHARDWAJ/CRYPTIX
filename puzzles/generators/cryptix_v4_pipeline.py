@@ -1198,9 +1198,20 @@ def generate_team_variants(
                 "3 x Verified MRR (Case 02) + Package new cash - Package 90-day costs.",
                 _BODY,
             ),
+            Paragraph("2. Verified Baseline Forensic Audit Inputs (Independent Reference)", _H2),
+            _tbl(
+                [
+                    ["Baseline Metric", "Verified Amount (INR)", "Audit Reference"],
+                    ["Verified unrestricted cash (Case 01)", f"{q1_unrestricted:,}", "Case 01 Closing"],
+                    ["Unrecovered vendor exposure (Case 04)", f"{q4_exposure:,}", "Case 04 Ledger"],
+                    ["Verified monthly recurring revenue (Case 02)", f"{q2_mrr:,}", "Case 02 MRR"],
+                    ["Protected emergency cash reserve (Case 01)", f"{q1_reserve:,}", "Resolution BR-02"],
+                ],
+                col_widths=[72 * mm, 45 * mm, 45 * mm],
+            ),
         ],
         [
-            Paragraph("2. Mandatory Constraints", _H2),
+            Paragraph("3. Mandatory Constraints", _H2),
             Paragraph(
                 "Minimum founder ownership: 53%. Total capacity: 60; minimum remaining capacity: 20. "
                 "Ending cash must exceed Case 01 protected reserve. Maximize ending cash.",

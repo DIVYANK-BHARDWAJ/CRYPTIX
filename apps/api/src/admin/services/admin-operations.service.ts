@@ -13,7 +13,13 @@ import { CryptixHttpException } from '../../common/exceptions/cryptix.exception'
 import { AdminAuditQueryDto, AdminSubmissionsQueryDto } from '../dto/admin.dto';
 import { buildCsvDocument } from '../utils/csv.utils';
 
-export type ExportType = 'team-registration' | 'team-progress' | 'submissions' | 'summary';
+export type ExportType =
+  | 'team-registration'
+  | 'team-progress'
+  | 'submissions'
+  | 'summary'
+  | 'timing-matrix'
+  | 'per-question-results';
 
 @Injectable()
 export class AdminOperationsService {
@@ -333,6 +339,123 @@ export class AdminOperationsService {
           s.submittedAt.toISOString(),
           s.elapsedMilliseconds,
         ]),
+      );
+    } else if (type === 'timing-matrix') {
+      const [clues, teams, solves, subs] = await Promise.all([
+        this.prisma.clue.findMany({ where: { eventId }, orderBy: { order: 'asc' } }),
+        this.prisma.team.findMany({
+          where: { eventId },
+          include: { members: { select: { fullName: true }, orderBy: { registeredAt: 'asc' } } },
+          orderBy: [{ score: 'desc' }, { teamCode: 'asc' }],
+        }),
+        this.prisma.solve.findMany({ where: { eventId } }),
+        this.prisma.submission.findMany({ where: { eventId }, orderBy: { submittedAt: 'asc' } }),
+      ]);
+      const headers = [
+        'teamCode',
+        'teamName',
+        'members',
+        'totalScore',
+        'solvedCount',
+        'cumulativeEffectiveDurationMs',
+        ...clues.flatMap((c) => [
+          `Q${c.order}_status`,
+          `Q${c.order}_points`,
+          `Q${c.order}_effectiveSolveMs`,
+          `Q${c.order}_attempts`,
+        ]),
+      ];
+      const rows = teams.map((t) => {
+        const teamSolves = solves.filter((s) => s.teamId === t.id);
+        const teamSubs = subs.filter((s) => s.teamId === t.id);
+        const cumMs = teamSolves.reduce(
+          (acc, s) => acc + (s.effectiveSolveDurationMs ?? s.elapsedMilliseconds),
+          0,
+        );
+        return [
+          t.teamCode,
+          t.teamName,
+          t.members.map((m) => m.fullName).join('; '),
+          t.score,
+          teamSolves.length,
+          teamSolves.length > 0 ? cumMs : '',
+          ...clues.flatMap((c) => {
+            const s = teamSolves.find((sv) => sv.clueId === c.id);
+            const cSubs = teamSubs.filter((sb) => sb.clueId === c.id);
+            const status = s
+              ? 'SOLVED'
+              : c.releaseStatus === 'LOCKED'
+                ? 'UNRELEASED'
+                : cSubs.length > 0
+                  ? 'UNSOLVED_WITH_ATTEMPTS'
+                  : 'UNSOLVED_WITHOUT_ATTEMPTS';
+            return [
+              status,
+              s ? s.awardedPoints : 0,
+              s ? (s.effectiveSolveDurationMs ?? s.elapsedMilliseconds) : '',
+              cSubs.length,
+            ];
+          }),
+        ];
+      });
+      csv = buildCsvDocument(headers, rows);
+    } else if (type === 'per-question-results') {
+      const [clues, teams, solves, subs] = await Promise.all([
+        this.prisma.clue.findMany({ where: { eventId }, orderBy: { order: 'asc' } }),
+        this.prisma.team.findMany({ where: { eventId }, orderBy: { teamCode: 'asc' } }),
+        this.prisma.solve.findMany({ where: { eventId } }),
+        this.prisma.submission.findMany({ where: { eventId }, orderBy: { submittedAt: 'asc' } }),
+      ]);
+      const rows: Array<Array<string | number | boolean | null>> = [];
+      for (const t of teams) {
+        for (const c of clues) {
+          const s = solves.find((sv) => sv.teamId === t.id && sv.clueId === c.id);
+          const cSubs = subs.filter((sb) => sb.teamId === t.id && sb.clueId === c.id);
+          const status = s
+            ? 'SOLVED'
+            : c.releaseStatus === 'LOCKED'
+              ? 'UNRELEASED'
+              : cSubs.length > 0
+                ? 'UNSOLVED_WITH_ATTEMPTS'
+                : 'UNSOLVED_WITHOUT_ATTEMPTS';
+          rows.push([
+            t.teamCode,
+            t.teamName,
+            `Q${c.order}`,
+            c.title,
+            c.releaseStatus,
+            c.releasedAt ? c.releasedAt.toISOString() : '',
+            cSubs[0]?.submittedAt.toISOString() ?? '',
+            s?.firstCorrectAt.toISOString() ?? '',
+            cSubs[cSubs.length - 1]?.submittedAt.toISOString() ?? '',
+            c.closedAt ? c.closedAt.toISOString() : '',
+            s ? (s.effectiveSolveDurationMs ?? s.elapsedMilliseconds) : '',
+            cSubs.length,
+            cSubs.filter((sb) => !sb.isCorrect).length,
+            status,
+            s ? s.awardedPoints : 0,
+          ]);
+        }
+      }
+      csv = buildCsvDocument(
+        [
+          'teamCode',
+          'teamName',
+          'question',
+          'title',
+          'releaseStatus',
+          'releasedAtUtc',
+          'firstSubmissionUtc',
+          'firstCorrectUtc',
+          'finalSubmissionUtc',
+          'closedAtUtc',
+          'effectiveSolveDurationMs',
+          'totalAttempts',
+          'incorrectAttempts',
+          'outcome',
+          'pointsAwarded',
+        ],
+        rows,
       );
     } else {
       const [teamCount, subCount, solveCount] = await Promise.all([

@@ -155,6 +155,14 @@ export class ContentGenerationService {
     adminId?: string,
     options?: { regenerate?: boolean; concurrency?: number },
   ): Promise<ContentGenerationJobDto> {
+    if (process.env.INSTANCE_ROLE === 'standby') {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.READINESS_FAILED,
+        'Background evidence generation jobs cannot be started on a standby instance',
+        HttpStatus.CONFLICT,
+      );
+    }
+
     const event = await this.ensureEventEditable(eventId);
     const clues = await this.prisma.clue.findMany({
       where: { eventId: event.id, status: ClueStatus.PUBLISHED },

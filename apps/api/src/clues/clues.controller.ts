@@ -1,7 +1,7 @@
 import { Controller, Get, HttpStatus, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { ClueStatus, EventStatus, TeamStatus } from '@prisma/client';
+import { ClueReleaseStatus, ClueStatus, EventStatus, TeamStatus } from '@prisma/client';
 import {
   AnswerFieldInputType as SharedInputType,
   AnswerFieldValidationType as SharedValidationType,
@@ -89,6 +89,11 @@ export class CluesController {
         teamRevision: `${authTeam.currentClueOrder}:${authTeam.score}:${authTeam.status}`,
         notebookRevision: solvedCount,
         currentClueOrder: authTeam.currentClueOrder,
+        releasedClueId: null,
+        releasedClueOrder: null,
+        releasedAt: null,
+        questionElapsedMilliseconds: 0,
+        solvedCurrentQuestion: false,
         team: {
           teamName: authTeam.teamName,
           score: authTeam.score,
@@ -106,14 +111,73 @@ export class CluesController {
     }
 
     const timingDto = this.clockService.buildTimingDto(event, serverNow);
-    const state = this.resolveState(authTeam.status, event.status, serverNow, event.endsAt);
+    const baseState = this.resolveState(authTeam.status, event.status, serverNow, event.endsAt);
+
+    let state: CurrentClueState = baseState;
+    let releasedClueId: string | null = null;
+    let releasedClueOrder: number | null = null;
+    let releasedAtIso: string | null = null;
+    let questionElapsedMilliseconds = 0;
+    let solvedCurrentQuestion = false;
+
+    if (baseState === 'ACTIVE') {
+      const releasedClue = await this.cache.getOrSet(
+        `cryptix:released-clue:${event.id}`,
+        1500,
+        async () => {
+          const c = await this.prisma.clue.findFirst({
+            where: {
+              eventId: event.id,
+              releaseStatus: ClueReleaseStatus.RELEASED,
+              status: ClueStatus.PUBLISHED,
+            },
+            select: { id: true, order: true, releasedAt: true },
+          });
+          return c
+            ? { id: c.id, order: c.order, releasedAt: c.releasedAt?.toISOString() ?? null }
+            : null;
+        },
+      );
+
+      if (!releasedClue) {
+        state = 'WAITING_FOR_QUESTION';
+      } else {
+        releasedClueId = releasedClue.id;
+        releasedClueOrder = releasedClue.order;
+        releasedAtIso = releasedAtIso ?? releasedClue.releasedAt;
+        if (releasedClue.releasedAt) {
+          questionElapsedMilliseconds = Math.max(
+            0,
+            serverNow.getTime() - new Date(releasedClue.releasedAt).getTime(),
+          );
+        }
+        const existingSolve = await this.prisma.solve.findUnique({
+          where: {
+            teamId_clueId: {
+              teamId: authTeam.id,
+              clueId: releasedClue.id,
+            },
+          },
+          select: { id: true },
+        });
+        if (existingSolve) {
+          solvedCurrentQuestion = true;
+          state = 'SOLVED_WAITING';
+        }
+      }
+    }
 
     return {
       state,
       eventRevision: event.version ?? 1,
-      teamRevision: `${authTeam.currentClueOrder}:${authTeam.score}:${authTeam.status}`,
+      teamRevision: `${releasedClueId ?? 'none'}:${authTeam.score}:${authTeam.status}:${solvedCurrentQuestion ? 1 : 0}`,
       notebookRevision: solvedCount,
-      currentClueOrder: authTeam.currentClueOrder,
+      currentClueOrder: releasedClueOrder ?? authTeam.currentClueOrder,
+      releasedClueId,
+      releasedClueOrder,
+      releasedAt: releasedAtIso,
+      questionElapsedMilliseconds,
+      solvedCurrentQuestion,
       team: {
         teamName: authTeam.teamName,
         score: authTeam.score,
@@ -222,13 +286,13 @@ export class CluesController {
 
     const [clue, totalPublishedClues] = await Promise.all([
       this.cache.getOrSet(
-        `cryptix:clue-meta:${event.id}:${authTeam.currentClueOrder}`,
-        5000,
+        `cryptix:released-clue-full:${event.id}`,
+        1500,
         () =>
           this.prisma.clue.findFirst({
             where: {
               eventId: event.id,
-              order: authTeam.currentClueOrder,
+              releaseStatus: ClueReleaseStatus.RELEASED,
               status: ClueStatus.PUBLISHED,
             },
             select: {
@@ -278,6 +342,22 @@ export class CluesController {
       ),
     ]);
 
+    let effectiveStatus: CurrentClueState = clue ? 'ACTIVE' : 'WAITING_FOR_QUESTION';
+    if (clue) {
+      const existingSolve = await this.prisma.solve.findUnique({
+        where: {
+          teamId_clueId: {
+            teamId: authTeam.id,
+            clueId: clue.id,
+          },
+        },
+        select: { id: true },
+      });
+      if (existingSolve) {
+        effectiveStatus = 'SOLVED_WAITING';
+      }
+    }
+
     const variant =
       clue && clue.answerFields.length > 0
         ? await this.cache.getOrSet(
@@ -305,14 +385,15 @@ export class CluesController {
         : null;
 
     return {
-      status: clue ? 'ACTIVE' : 'WAITING',
+      status: effectiveStatus,
       team: {
         teamName: authTeam.teamName,
         score: authTeam.score,
         solvedCount,
       },
-      clue: clue
-        ? {
+      clue:
+        clue && effectiveStatus === 'ACTIVE'
+          ? {
             id: clue.id,
             order: clue.order,
             totalClues: totalPublishedClues || event.expectedClueCount,
@@ -405,13 +486,13 @@ export class CluesController {
     }
 
     const currentClue = await this.cache.getOrSet(
-      `cryptix:clue-id:${eventRaw.id}:${team.currentClueOrder}`,
-      60_000,
+      `cryptix:released-clue-id:${eventRaw.id}`,
+      1500,
       () =>
         this.prisma.clue.findFirst({
           where: {
             eventId: eventRaw.id,
-            order: team.currentClueOrder,
+            releaseStatus: ClueReleaseStatus.RELEASED,
             status: ClueStatus.PUBLISHED,
           },
           select: { id: true },
@@ -541,7 +622,7 @@ export class CluesController {
     const currentClue = await this.prisma.clue.findFirst({
       where: {
         eventId: event.id,
-        order: team.currentClueOrder,
+        releaseStatus: ClueReleaseStatus.RELEASED,
         status: ClueStatus.PUBLISHED,
       },
       select: { id: true },

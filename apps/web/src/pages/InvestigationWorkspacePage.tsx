@@ -287,6 +287,40 @@ export function InvestigationWorkspacePage() {
             </CardDescription>
           </CardHeader>
         </Card>
+      ) : clueData?.status === 'WAITING_FOR_QUESTION' || clueData?.status === 'SOLVED_WAITING' ? (
+        <Card className="obsidian-classified-card border-[#40351F]">
+          <CardHeader>
+            <Badge variant="default" className="w-fit border-[#E5B94E]/40 text-[#E5B94E]">
+              {clueData.status === 'SOLVED_WAITING'
+                ? 'VERIFIED SOLUTION RECORDED'
+                : 'AWAITING QUESTION RELEASE'}
+            </Badge>
+            <CardTitle className="mt-2 text-xl text-[#F4F1E8]">
+              {clueData.status === 'SOLVED_WAITING'
+                ? 'Challenge Solved — Stand By for Next Release'
+                : 'Awaiting Administrator Question Release'}
+            </CardTitle>
+            <CardDescription>
+              {clueData.status === 'SOLVED_WAITING'
+                ? 'Your team has solved the currently active challenge. Please stand by until the organizers close this question and release the next challenge.'
+                : 'No investigation challenge is currently open. When the organizers release the next question, this workspace will update automatically.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 font-mono text-xs sm:grid-cols-2">
+            <div className="rounded-md border border-[#40351F] bg-[#080808] p-3.5">
+              <div className="text-[#8C692D]">TEAM SCORE</div>
+              <div className="mt-1 text-lg font-bold text-[#E5B94E]">
+                {currentScore} / {maxScore}
+              </div>
+            </div>
+            <div className="rounded-md border border-[#30343B] bg-[#080808] p-3.5">
+              <div className="text-[#858585]">SOLVED CHALLENGES</div>
+              <div className="mt-1 text-lg font-bold text-[#F4F1E8]">
+                {solvedCount} / {totalChallenges}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       ) : clueData?.status === 'EXPIRED' ? (
         <Card className="obsidian-classified-card border-[#F0A93B]/40">
           <CardHeader>

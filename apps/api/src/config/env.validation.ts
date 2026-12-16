@@ -34,6 +34,8 @@ export const envSchema = z.object({
   DIRECT_DATABASE_URL: z.string().optional(),
   MAX_CONCURRENT_ARGON2: z.coerce.number().int().min(1).max(64).default(8),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
+  INSTANCE_ROLE: z.enum(['primary', 'standby']).default('primary'),
+  INSTANCE_ID: z.string().min(1).default('cryptix-api'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

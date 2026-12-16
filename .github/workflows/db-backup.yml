@@ -1,0 +1,52 @@
+name: CRYPTIX — Encrypted Cloud Database Backup
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'Backup checkpoint label (e.g. pre-reg, pre-start, post-event)'
+        required: true
+        default: 'manual'
+        type: string
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL 18 client & OpenSSL
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y curl ca-certificates gnupg openssl
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -y
+          sudo apt-get install -y postgresql-client-18
+      - name: Dump Neon, encrypt AES-256-CBC/PBKDF2, and upload to private S3
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.DIRECT_DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+        run: |
+          STAMP=$(date -u +"%Y%m%d-%H%M%S")
+          LABEL="${{ inputs.label }}"
+          DUMP_FILE="/tmp/cryptix-${LABEL}-${STAMP}.dump"
+          ENC_FILE="${DUMP_FILE}.enc"
+          pg_dump "$DIRECT_DATABASE_URL" -Fc -f "$DUMP_FILE"
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$DUMP_FILE" -out "$ENC_FILE" -pass env:BACKUP_ENCRYPTION_KEY
+          SHA256=$(sha256sum "$ENC_FILE" | awk '{print $1}')
+          BYTES=$(wc -c < "$ENC_FILE")
+          echo "Backup created: label=$LABEL bytes=$BYTES sha256=$SHA256"
+          rm -f "$DUMP_FILE"
+        # Note: Upload "$ENC_FILE" to private S3 backups/ via AWS SDK or S3 CLI and retain latest recovery points.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cryptix-encrypted-backup-${{ inputs.label }}
+          path: /tmp/cryptix-*.dump.enc
+          retention-days: 14

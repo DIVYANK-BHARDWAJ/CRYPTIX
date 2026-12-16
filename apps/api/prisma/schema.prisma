@@ -38,6 +38,12 @@ enum ClueStatus {
   ARCHIVED
 }
 
+enum ClueReleaseStatus {
+  LOCKED
+  RELEASED
+  CLOSED
+}
+
 enum AnswerNormalizationMode {
   EXACT
   CASE_INSENSITIVE
@@ -217,6 +223,11 @@ model Clue {
   answerNormalizationMode AnswerNormalizationMode @default(TRIM_CASE_INSENSITIVE)
   answersUpdatedAt        DateTime?               @db.Timestamptz(3)
   status                  ClueStatus              @default(DRAFT)
+  releaseStatus           ClueReleaseStatus       @default(LOCKED)
+  releasedAt              DateTime?               @db.Timestamptz(3)
+  closedAt                DateTime?               @db.Timestamptz(3)
+  releasedByAdminId       String?                 @db.Uuid
+  closedByAdminId         String?                 @db.Uuid
   createdAt               DateTime                @default(now()) @db.Timestamptz(3)
   updatedAt               DateTime                @updatedAt @db.Timestamptz(3)
 
@@ -231,6 +242,7 @@ model Clue {
   @@unique([eventId, order])
   @@unique([eventId, id])
   @@index([eventId, status, order])
+  @@index([eventId, releaseStatus, order])
 }
 
 model ClueAnswer {
@@ -303,9 +315,10 @@ model Solve {
   clueId              String   @db.Uuid
   submissionId        String   @unique @db.Uuid
   awardedPoints       Int
-  firstCorrectAt      DateTime @db.Timestamptz(3)
-  elapsedMilliseconds Int
-  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+  firstCorrectAt           DateTime @db.Timestamptz(3)
+  elapsedMilliseconds      Int
+  effectiveSolveDurationMs Int?
+  createdAt                DateTime @default(now()) @db.Timestamptz(3)
 
   event      Event      @relation(fields: [eventId], references: [id], onDelete: Restrict)
   team       Team       @relation(fields: [eventId, teamId], references: [eventId, id], onDelete: Restrict)

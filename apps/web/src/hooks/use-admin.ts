@@ -5,6 +5,7 @@ import type {
   AdminDashboardResponse,
   AdminEventDto,
   AdminLeaderboardResponse,
+  AdminQuestionControlResponse,
   AdminRegistrationOverviewDto,
   AdminSubmissionDto,
   AdminTeamDto,
@@ -623,6 +624,49 @@ export function useResetMemberPassword(eventId: string) {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin', 'registration', eventId] });
+    },
+  });
+}
+
+export function useQuestionControl(eventId: string | undefined, isLive = false) {
+  return useQuery({
+    queryKey: ['admin', 'question-control', eventId],
+    queryFn: () =>
+      apiRequest<AdminQuestionControlResponse>(`/admin/events/${eventId}/question-control`),
+    enabled: Boolean(eventId),
+    refetchInterval: () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return false;
+      }
+      return isLive ? 4000 : 15000;
+    },
+  });
+}
+
+export function useReleaseQuestion(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (clueId: string) =>
+      apiRequest(`/admin/events/${eventId}/clues/${clueId}/release`, {
+        method: 'POST',
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'question-control', eventId] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'dashboard', eventId] });
+    },
+  });
+}
+
+export function useCloseQuestion(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (clueId: string) =>
+      apiRequest(`/admin/events/${eventId}/clues/${clueId}/close`, {
+        method: 'POST',
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin', 'question-control', eventId] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'dashboard', eventId] });
     },
   });
 }

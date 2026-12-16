@@ -1,19 +1,43 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, Pause, Play, RefreshCw, RotateCcw, ShieldAlert, Square, Undo2, XCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  Lock,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  Square,
+  Undo2,
+  Unlock,
+  XCircle,
+} from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { LoadingState } from '@/components/common/loading-state';
 import { ServerTimer } from '@/components/common/server-timer';
-import { useAdminDashboard, useEventLifecycleAction } from '@/hooks/use-admin';
-import { ApiClientError } from '@/lib/api-client';
+import {
+  useAdminDashboard,
+  useCloseQuestion,
+  useEventLifecycleAction,
+  useQuestionControl,
+  useReleaseQuestion,
+} from '@/hooks/use-admin';
+import { ApiClientError, getApiBaseUrl } from '@/lib/api-client';
 import { formatIstTimestamp } from '../format-ist';
 
 export function AdminEventControlPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const { data, isLoading, refetch } = useAdminDashboard(eventId, true);
   const lifecycleMutation = useEventLifecycleAction(eventId ?? '');
+  const isEventLiveOrPaused = data?.event.status === 'LIVE' || data?.event.status === 'PAUSED';
+  const { data: questionControl } = useQuestionControl(eventId, isEventLiveOrPaused);
+  const releaseMutation = useReleaseQuestion(eventId ?? '');
+  const closeMutation = useCloseQuestion(eventId ?? '');
+  const [confirmCloseClueId, setConfirmCloseClueId] = useState<string | null>(null);
 
   const [reason, setReason] = useState('');
   const [confirmAction, setConfirmAction] = useState<
@@ -262,6 +286,150 @@ export function AdminEventControlPage() {
                   Cancel
                 </Button>
               </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="border-[#30343B] bg-[#111111]">
+        <CardHeader className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <CardTitle className="text-base">Question Control Centre</CardTitle>
+            <CardDescription>
+              Sequentially release and close investigation challenges. Closing a question assigns 0
+              marks to unsolved teams without eliminating them.
+            </CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`${getApiBaseUrl()}/admin/events/${event.id}/export/timing-matrix`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Button variant="outline" size="sm">
+                <Download className="h-3.5 w-3.5" />
+                Timing Matrix CSV
+              </Button>
+            </a>
+            <a
+              href={`${getApiBaseUrl()}/admin/events/${event.id}/export/per-question-results`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Button variant="outline" size="sm">
+                <Download className="h-3.5 w-3.5" />
+                Per-Question CSV
+              </Button>
+            </a>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {(releaseMutation.isError || closeMutation.isError) && (
+            <div className="rounded border border-[#E05252]/40 bg-[#E05252]/10 px-3 py-2 text-xs text-[#E05252]">
+              {releaseMutation.error instanceof ApiClientError
+                ? `${releaseMutation.error.errorCode}: ${releaseMutation.error.message}`
+                : closeMutation.error instanceof ApiClientError
+                  ? `${closeMutation.error.errorCode}: ${closeMutation.error.message}`
+                  : 'Question control action failed'}
+            </div>
+          )}
+
+          {!questionControl ? (
+            <p className="text-xs text-[#A5A5A5]">Loading question control state...</p>
+          ) : (
+            <div className="space-y-2">
+              {questionControl.questions.map((clue) => {
+                const isReleased = clue.releaseStatus === 'RELEASED';
+                const isClosed = clue.releaseStatus === 'CLOSED';
+                const isLocked = clue.releaseStatus === 'LOCKED';
+                const activeReleasedExists = Boolean(questionControl.currentlyReleasedClueId);
+                const canRelease =
+                  isLocked &&
+                  !activeReleasedExists &&
+                  (event.status === 'LIVE' || event.status === 'PAUSED') &&
+                  clue.publicationStatus === 'PUBLISHED';
+
+                return (
+                  <div
+                    key={clue.clueId}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#30343B] bg-[#080808] px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-[#E5B94E]">
+                          Q{String(clue.order).padStart(2, '0')}
+                        </span>
+                        <span className="font-medium text-[#F4F1E8]">{clue.title}</span>
+                        <Badge
+                          variant={
+                            isReleased ? 'success' : isClosed ? 'muted' : 'default'
+                          }
+                        >
+                          {clue.releaseStatus}
+                        </Badge>
+                        <span className="font-mono text-[11px] text-[#A5A5A5]">
+                          {clue.points} pts
+                        </span>
+                      </div>
+                      <div className="font-mono text-[11px] text-[#858585]">
+                        Solved: {clue.solvedTeams}/{clue.eligibleTeams} · Unsolved:{' '}
+                        {clue.unsolvedTeams}
+                        {clue.releasedAt && ` · Released: ${formatIstTimestamp(clue.releasedAt)}`}
+                        {clue.closedAt && ` · Closed: ${formatIstTimestamp(clue.closedAt)}`}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {isLocked && (
+                        <Button
+                          size="sm"
+                          disabled={!canRelease || releaseMutation.isPending}
+                          onClick={() => void releaseMutation.mutateAsync(clue.clueId)}
+                        >
+                          <Unlock className="h-3.5 w-3.5" />
+                          Release
+                        </Button>
+                      )}
+                      {isReleased && confirmCloseClueId !== clue.clueId && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={closeMutation.isPending}
+                          onClick={() => setConfirmCloseClueId(clue.clueId)}
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          Close Question
+                        </Button>
+                      )}
+                      {isReleased && confirmCloseClueId === clue.clueId && (
+                        <div className="flex flex-wrap items-center gap-2 rounded border border-[#F0A93B]/50 bg-[#14120C] px-2.5 py-1.5">
+                          <span className="text-[11px] text-[#F0A93B]">
+                            {clue.unsolvedTeams} team(s) unsolved (0 marks). Close?
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={closeMutation.isPending}
+                            onClick={async () => {
+                              await closeMutation.mutateAsync(clue.clueId);
+                              setConfirmCloseClueId(null);
+                            }}
+                          >
+                            Confirm Close
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setConfirmCloseClueId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </CardContent>

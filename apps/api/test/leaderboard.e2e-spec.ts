@@ -142,6 +142,8 @@ describe('CRYPTIX Master Prompt 04 Leaderboard, Qualification & Concurrency (e2e
           questionText: `Question ${i}`,
           points: i === clueCount ? 150 : 100, // Variable points test
           status: ClueStatus.PUBLISHED,
+          releaseStatus: i === 1 ? 'RELEASED' : 'LOCKED',
+          releasedAt: i === 1 ? now : null,
         },
       });
       await prisma.clueAnswer.create({
@@ -335,6 +337,14 @@ describe('CRYPTIX Master Prompt 04 Leaderboard, Qualification & Concurrency (e2e
     expect(totalMs).toBeGreaterThan(0);
 
     // Two-tab duplicate submission on same team (Scenario H)
+    await prisma.clue.update({
+      where: { id: clues[0].id },
+      data: { releaseStatus: 'CLOSED', closedAt: new Date() },
+    });
+    await prisma.clue.update({
+      where: { id: clues[1].id },
+      data: { releaseStatus: 'RELEASED', releasedAt: new Date() },
+    });
     const tabTeam = teams[1];
     const tabSess = sessions[1];
     const tabRes = await Promise.all([
