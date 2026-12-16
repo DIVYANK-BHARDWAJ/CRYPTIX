@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { SubmitAnswerResponse } from '@cryptix/shared';
 import { TeamAuthGuard } from '../auth/guards/team-auth.guard';
 import { CurrentTeam, CurrentTeamMember } from '../auth/decorators/current-subject.decorator';
-import { ValidatedTeamSession } from '../auth/session.service';
+import { SessionService, ValidatedTeamSession } from '../auth/session.service';
 import { SubmitAnswerDto } from './dto/submit-answer.dto';
 import { SubmissionsService } from './submissions.service';
 
@@ -12,7 +12,10 @@ import { SubmissionsService } from './submissions.service';
 @Controller('clues')
 @UseGuards(TeamAuthGuard)
 export class SubmissionsController {
-  constructor(private readonly submissionsService: SubmissionsService) {}
+  constructor(
+    private readonly submissionsService: SubmissionsService,
+    private readonly sessionService: SessionService,
+  ) {}
 
   @Post('answer')
   @HttpCode(HttpStatus.OK)
@@ -23,6 +26,8 @@ export class SubmissionsController {
     @CurrentTeamMember() member: ValidatedTeamSession['member'] | undefined,
     @Body() dto: SubmitAnswerDto,
   ): Promise<SubmitAnswerResponse> {
-    return this.submissionsService.submitAnswer(team.id, team.eventId, dto, member?.id);
+    const result = await this.submissionsService.submitAnswer(team.id, team.eventId, dto, member?.id);
+    this.sessionService.invalidateTeamCache(team.id);
+    return result;
   }
 }

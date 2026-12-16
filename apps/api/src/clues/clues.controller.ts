@@ -181,23 +181,28 @@ export class CluesController {
 
     const variant =
       clue && clue.answerFields.length > 0
-        ? await this.prisma.challengeVariant.findFirst({
-            where: { clueId: clue.id, teamId: authTeam.id },
-            select: {
-              id: true,
-              questionTextOverride: true,
-              resources: {
+        ? await this.cache.getOrSet(
+            `cryptix:variant:${clue.id}:${authTeam.id}`,
+            300_000,
+            () =>
+              this.prisma.challengeVariant.findFirst({
+                where: { clueId: clue.id, teamId: authTeam.id },
                 select: {
                   id: true,
-                  displayName: true,
-                  originalFileName: true,
-                  mimeType: true,
-                  fileSizeBytes: true,
+                  questionTextOverride: true,
+                  resources: {
+                    select: {
+                      id: true,
+                      displayName: true,
+                      originalFileName: true,
+                      mimeType: true,
+                      fileSizeBytes: true,
+                    },
+                    orderBy: { originalFileName: 'asc' },
+                  },
                 },
-                orderBy: { originalFileName: 'asc' },
-              },
-            },
-          })
+              }),
+          )
         : null;
 
     return {
@@ -240,6 +245,137 @@ export class CluesController {
         endsAt: timingDto.endsAt,
         eventStatus: timingDto.status,
       },
+    };
+  }
+
+  @Get('current/resources/download-all')
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Generate short-lived signed download URLs for all resources of the current clue',
+  })
+  async downloadAllCurrentResources(
+    @CurrentTeam() authTeam: ValidatedTeamSession['team'],
+  ): Promise<{ resources: ResourceDownloadUrlResponse[] }> {
+    const serverNow = new Date();
+    const [eventRaw, team] = await Promise.all([
+      this.cache.getOrSet(`cryptix:event-meta:${authTeam.eventId}`, 5000, async () => {
+        const ev = await this.prisma.event.findUnique({
+          where: { id: authTeam.eventId },
+          select: { id: true, status: true, endsAt: true },
+        });
+        return ev ? { ...ev, endsAt: ev.endsAt?.toISOString() ?? null } : null;
+      }),
+      this.prisma.team.findUnique({
+        where: { id: authTeam.id },
+        select: { id: true, status: true, currentClueOrder: true },
+      }),
+    ]);
+
+    if (!eventRaw || !team) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.EVENT_NOT_FOUND,
+        'Event or team not found',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const eventEndsAt = eventRaw.endsAt ? new Date(eventRaw.endsAt) : null;
+    if (team.status === TeamStatus.DISQUALIFIED) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.TEAM_DISQUALIFIED,
+        'Team is disqualified from downloading evidence',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    if (eventRaw.status !== EventStatus.LIVE) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.EVENT_NOT_STARTED,
+        'Evidence downloads are only available while the competition is live',
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (
+      team.status === TeamStatus.COMPLETED ||
+      team.status === TeamStatus.EXPIRED ||
+      (eventEndsAt && serverNow.getTime() >= eventEndsAt.getTime())
+    ) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.TEAM_COMPLETED,
+        'Competition deadline has passed or team has concluded active gameplay',
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    const currentClue = await this.cache.getOrSet(
+      `cryptix:clue-id:${eventRaw.id}:${team.currentClueOrder}`,
+      60_000,
+      () =>
+        this.prisma.clue.findFirst({
+          where: {
+            eventId: eventRaw.id,
+            order: team.currentClueOrder,
+            status: ClueStatus.PUBLISHED,
+          },
+          select: { id: true },
+        }),
+    );
+
+    if (!currentClue) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.CLUE_NOT_FOUND,
+        'Current clue not found',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const variant = await this.cache.getOrSet(
+      `cryptix:variant-dl:${currentClue.id}:${team.id}`,
+      300_000,
+      () =>
+        this.prisma.challengeVariant.findUnique({
+          where: {
+            teamId_clueId: {
+              teamId: team.id,
+              clueId: currentClue.id,
+            },
+          },
+          select: {
+            resources: {
+              select: {
+                id: true,
+                storageKey: true,
+                originalFileName: true,
+                mimeType: true,
+              },
+              orderBy: { originalFileName: 'asc' },
+            },
+          },
+        }),
+    );
+
+    if (!variant || variant.resources.length === 0) {
+      throw new CryptixHttpException(
+        CRYPTIX_ERROR_CODES.RESOURCE_NOT_FOUND,
+        'No evidence resources found for current clue',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    return {
+      resources: variant.resources.map((vr) => {
+        const { downloadUrl, expiresInSeconds } =
+          this.evidenceStorage.createSignedDownloadUrl({
+            storageKey: vr.storageKey,
+            downloadFileName: vr.originalFileName,
+            mimeType: vr.mimeType,
+          });
+        return {
+          resourceId: vr.id,
+          downloadUrl,
+          fileName: vr.originalFileName,
+          mimeType: vr.mimeType,
+          expiresInSeconds,
+        };
+      }),
     };
   }
 

@@ -41,7 +41,8 @@ export function useRegistrationStatus() {
   return useQuery({
     queryKey: ['registration', 'status'],
     queryFn: () => apiRequest<PublicRegistrationInfoResponse>('/registration/status'),
-    refetchInterval: 15000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -50,7 +51,8 @@ export function useTeamRoster(enabled = true) {
     queryKey: ['teams', 'me', 'roster'],
     queryFn: () => apiRequest<TeamRosterResponse>('/teams/me/roster'),
     enabled,
-    refetchInterval: 15000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
   });
 }
 

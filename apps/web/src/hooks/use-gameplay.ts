@@ -42,11 +42,12 @@ export function useEventStatus(fastPoll = false) {
     queryFn: () => apiRequest<EventStatusResponse>('/event/status'),
     refetchInterval: () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        return 20_000;
+        return 30_000;
       }
-      return jitterMs(fastPoll ? 3500 : 12_000);
+      return jitterMs(fastPoll ? 5000 : 15_000);
     },
     refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -57,11 +58,12 @@ export function useCurrentClue(enabled: boolean) {
     enabled,
     refetchInterval: () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        return 10_000;
+        return 25_000;
       }
-      return jitterMs(4000);
+      return jitterMs(10_000);
     },
     refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
   });
 }
 
@@ -74,8 +76,9 @@ export function useTeamProgress(enabled: boolean) {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return false;
       }
-      return jitterMs(10_000);
+      return jitterMs(20_000);
     },
+    refetchOnWindowFocus: false,
   });
 }
 

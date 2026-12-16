@@ -54,6 +54,12 @@ export class SessionService {
   private readonly cookieSameSite: 'lax' | 'none';
   private readonly cookieSecure: boolean;
   private readonly frontendOrigin: string;
+  private readonly teamSessionCache = new Map<
+    string,
+    { value: ValidatedTeamSession; expiresAt: number }
+  >();
+  private static readonly SESSION_CACHE_TTL_MS = 2000;
+  private static readonly SESSION_CACHE_MAX_ENTRIES = 2000;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -167,6 +173,11 @@ export class SessionService {
     }
 
     const tokenHash = this.hashToken(rawToken);
+    const cached = this.teamSessionCache.get(tokenHash);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+
     const session = await this.prisma.session.findUnique({
       where: { tokenHash },
       select: {
@@ -220,7 +231,7 @@ export class SessionService {
     }
 
     const { _count, ...teamFields } = session.team;
-    return {
+    const validated: ValidatedTeamSession = {
       sessionId: session.id,
       team: {
         ...teamFields,
@@ -228,6 +239,17 @@ export class SessionService {
       },
       member: session.teamMember ?? undefined,
     };
+
+    if (this.teamSessionCache.size >= SessionService.SESSION_CACHE_MAX_ENTRIES) {
+      const oldestKey = this.teamSessionCache.keys().next().value;
+      if (oldestKey) this.teamSessionCache.delete(oldestKey);
+    }
+    this.teamSessionCache.set(tokenHash, {
+      value: validated,
+      expiresAt: Date.now() + SessionService.SESSION_CACHE_TTL_MS,
+    });
+
+    return validated;
   }
 
   async validateAdminSession(rawToken: string): Promise<ValidatedAdminSession | null> {
@@ -274,6 +296,7 @@ export class SessionService {
   async revokeByRawToken(rawToken: string): Promise<void> {
     if (!rawToken) return;
     const tokenHash = this.hashToken(rawToken);
+    this.teamSessionCache.delete(tokenHash);
     await this.prisma.session.updateMany({
       where: { tokenHash, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -281,10 +304,23 @@ export class SessionService {
   }
 
   async revokeMemberSessions(teamMemberId: string): Promise<void> {
+    for (const [k, v] of this.teamSessionCache.entries()) {
+      if (v.value.member?.id === teamMemberId) {
+        this.teamSessionCache.delete(k);
+      }
+    }
     await this.prisma.session.updateMany({
       where: { teamMemberId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+  }
+
+  invalidateTeamCache(teamId: string): void {
+    for (const [k, v] of this.teamSessionCache.entries()) {
+      if (v.value.team.id === teamId) {
+        this.teamSessionCache.delete(k);
+      }
+    }
   }
 
   async purgeExpiredSessions(): Promise<number> {
