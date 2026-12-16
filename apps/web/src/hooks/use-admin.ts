@@ -104,7 +104,7 @@ export function useEventLifecycleAction(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (params: {
-      action: 'prepare' | 'return-to-draft' | 'start' | 'pause' | 'resume' | 'end' | 'cancel';
+      action: 'prepare' | 'return-to-draft' | 'start' | 'pause' | 'resume' | 'end' | 'cancel' | 'reset';
       reason?: string;
     }) =>
       apiRequest<AdminEventDto>(`/admin/events/${eventId}/${params.action}`, {
@@ -115,6 +115,9 @@ export function useEventLifecycleAction(eventId: string) {
       void qc.invalidateQueries({ queryKey: ['admin', 'events'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'dashboard', eventId] });
       void qc.invalidateQueries({ queryKey: ['admin', 'readiness', eventId] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'teams'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'submissions'] });
+      void qc.invalidateQueries({ queryKey: ['admin', 'leaderboard'] });
       void qc.invalidateQueries({ queryKey: ['admin', 'audit'] });
     },
   });

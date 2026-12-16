@@ -242,6 +242,24 @@ export class AdminController {
     return this.eventsService.getEvent(eventId);
   }
 
+  @Post('events/:eventId/reset')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Completely reset an event to DRAFT and wipe all teams, progress, and results',
+  })
+  async resetEvent(
+    @Param('eventId', new ParseUUIDPipe()) eventId: string,
+    @Body() dto: MandatoryReasonDto,
+    @CurrentAdmin() admin: ValidatedAdminSession['admin'],
+    @Req() req: RequestWithCorrelation,
+  ) {
+    await this.eventStateService.resetEvent(eventId, admin.id, dto.reason, req.correlationId);
+    await this.invalidateEventStateCache(eventId);
+    await this.cache.del(`cryptix:leaderboard:${eventId}`);
+    return this.eventsService.getEvent(eventId);
+  }
+
   // ==================== TEAMS ====================
 
   @Get('teams')

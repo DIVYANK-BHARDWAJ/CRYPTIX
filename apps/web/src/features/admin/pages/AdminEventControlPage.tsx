@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2, Pause, Play, RefreshCw, ShieldAlert, Square, Undo2, XCircle } from 'lucide-react';
+import { CheckCircle2, Pause, Play, RefreshCw, RotateCcw, ShieldAlert, Square, Undo2, XCircle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +17,7 @@ export function AdminEventControlPage() {
 
   const [reason, setReason] = useState('');
   const [confirmAction, setConfirmAction] = useState<
-    'start' | 'pause' | 'end' | 'cancel' | 'return-to-draft' | null
+    'start' | 'pause' | 'end' | 'cancel' | 'return-to-draft' | 'reset' | null
   >(null);
 
   if (isLoading || !data) {
@@ -27,7 +27,7 @@ export function AdminEventControlPage() {
   const { event, timing, readiness } = data;
 
   const executeAction = async (
-    action: 'prepare' | 'return-to-draft' | 'start' | 'pause' | 'resume' | 'end' | 'cancel',
+    action: 'prepare' | 'return-to-draft' | 'start' | 'pause' | 'resume' | 'end' | 'cancel' | 'reset',
   ) => {
     await lifecycleMutation.mutateAsync({
       action,
@@ -167,6 +167,15 @@ export function AdminEventControlPage() {
                 <Button variant="secondary">Export Operational Results</Button>
               </Link>
             )}
+
+            <Button
+              variant="destructive"
+              onClick={() => setConfirmAction('reset')}
+              disabled={lifecycleMutation.isPending}
+            >
+              <RotateCcw className="h-4 w-4" />
+              Reset Event &amp; Wipe Teams
+            </Button>
           </div>
 
           {confirmAction && (
@@ -174,7 +183,17 @@ export function AdminEventControlPage() {
               <p className="text-sm font-medium text-[#F4F1E8]">
                 Confirm action: <span className="font-mono uppercase text-[#E5B94E]">{confirmAction}</span>
               </p>
-              {(confirmAction === 'pause' || confirmAction === 'end' || confirmAction === 'cancel') && (
+              {confirmAction === 'reset' && (
+                <p className="text-xs text-[#E05252]">
+                  This will permanently delete all teams, members, active sessions, submissions, solves,
+                  generated variants, and results for this event, and return the event to DRAFT
+                  (challenge questions and bank are preserved).
+                </p>
+              )}
+              {(confirmAction === 'pause' ||
+                confirmAction === 'end' ||
+                confirmAction === 'cancel' ||
+                confirmAction === 'reset') && (
                 <div>
                   <label className="mb-1 block font-mono text-xs uppercase text-[#A5A5A5]">
                     Mandatory Reason (min 3 chars)
@@ -194,12 +213,15 @@ export function AdminEventControlPage() {
                   variant={confirmAction === 'start' ? 'default' : 'destructive'}
                   disabled={
                     lifecycleMutation.isPending ||
-                    ((confirmAction === 'pause' || confirmAction === 'end' || confirmAction === 'cancel') &&
+                    ((confirmAction === 'pause' ||
+                      confirmAction === 'end' ||
+                      confirmAction === 'cancel' ||
+                      confirmAction === 'reset') &&
                       reason.trim().length < 3)
                   }
                   onClick={() => void executeAction(confirmAction)}
                 >
-                  Confirm {confirmAction}
+                  Confirm {confirmAction === 'reset' ? 'Reset & Wipe Teams' : confirmAction}
                 </Button>
                 <Button
                   variant="outline"

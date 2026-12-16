@@ -564,6 +564,74 @@ export class EventStateService {
   }
 
   /**
+   * Completely resets an event back to DRAFT and wipes all teams, members,
+   * sessions, submissions, solves, variants, results, and pauses while preserving
+   * the event configuration and its challenge bank.
+   */
+  async resetEvent(
+    eventId: string,
+    adminId: string,
+    reason: string,
+    correlationId?: string,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId}::uuid FOR UPDATE`;
+      const event = await tx.event.findUnique({ where: { id: eventId } });
+      if (!event) {
+        throw new CryptixHttpException(
+          CRYPTIX_ERROR_CODES.EVENT_NOT_FOUND,
+          'Event not found',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      // Delete in strict dependency order to satisfy ON DELETE RESTRICT FKs.
+      await tx.teamResult.deleteMany({ where: { eventId } });
+      await tx.eventResult.deleteMany({ where: { eventId } });
+      await tx.solve.deleteMany({ where: { eventId } });
+      await tx.submission.deleteMany({ where: { eventId } });
+      await tx.session.deleteMany({ where: { team: { eventId } } });
+      await tx.challengeVariant.deleteMany({ where: { eventId } });
+      await tx.contentGenerationJob.deleteMany({ where: { eventId } });
+      await tx.teamMember.deleteMany({ where: { eventId } });
+      await tx.team.deleteMany({ where: { eventId } });
+      await tx.eventPause.deleteMany({ where: { eventId } });
+
+      await tx.event.update({
+        where: { id: eventId },
+        data: {
+          status: EventStatus.DRAFT,
+          registrationStatus: 'CLOSED',
+          startedAt: null,
+          endsAt: null,
+          pausedAt: null,
+          completedAt: null,
+          finalizedAt: null,
+          totalPausedMilliseconds: 0,
+          version: { increment: 1 },
+        },
+      });
+
+      await tx.adminAuditLog.create({
+        data: {
+          actorType: AuditActorType.ADMIN,
+          adminId,
+          eventId,
+          action: 'EVENT_RESET',
+          targetType: 'Event',
+          targetId: eventId,
+          reason,
+          correlationId,
+          changes: {
+            previousStatus: event.status,
+            wipedTeamsAndProgress: true,
+          },
+        },
+      });
+    });
+  }
+
+  /**
    * Idempotent automatic deadline finalization.
    * Transitions expired LIVE events to FINISHED without touching PAUSED events.
    */
