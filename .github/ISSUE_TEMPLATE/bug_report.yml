@@ -1,0 +1,51 @@
+name: Bug report
+description: Report a reproducible non-security defect
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: Do not disclose credentials, vulnerabilities, participant data or unreleased evidence. Follow SECURITY.md for private reporting.
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem
+      description: Describe the observed defect and impact.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Use synthetic data and include relevant event state.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and sanitized diagnostics
+      description: Include browser, OS, deployment type and correlation ID if available.
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I have removed sensitive information and checked existing issues.
+          required: true

@@ -1,0 +1,47 @@
+CRYPTIX SOURCE-AVAILABLE — ALL RIGHTS RESERVED
+Copyright (c) 2026 Divyank Bhardwaj. All rights reserved.
+
+1. OWNERSHIP
+The software, source code, architecture, documentation, artwork, user interface,
+project name and original competition content in this repository (collectively,
+"CRYPTIX Materials") are owned by their respective copyright holders. Except
+where an individual file expressly identifies another applicable license, the
+copyright holder named above reserves all rights in original CRYPTIX Materials.
+
+2. NO LICENSE GRANTED
+Publication of the CRYPTIX Materials on a public repository permits viewing
+through the hosting service as allowed by that service's terms. It does not grant
+permission to reproduce, modify, adapt, translate, redistribute, sublicense,
+sell, host, deploy, offer as a service, or incorporate CRYPTIX Materials into
+another product. Any such permission requires prior written authorization from
+the applicable rights holder, except where mandatory law expressly permits it.
+
+3. CONTRIBUTIONS
+Submitting a pull request or issue does not itself grant other users permission
+to reuse CRYPTIX Materials. Contributors retain rights to their original work;
+any rights required to merge a contribution must be agreed with the maintainer
+before acceptance. See CONTRIBUTING.md for the contribution process.
+
+4. THIRD-PARTY MATERIALS
+This notice does not replace or restrict the licenses of third-party packages,
+tools, fonts, images or other components supplied under their own terms. Those
+licenses remain applicable. Trademark rights are not granted.
+
+5. NO WARRANTY
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE CRYPTIX MATERIALS ARE
+PROVIDED "AS IS" AND "AS AVAILABLE" WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT.
+
+6. LIMITATION OF LIABILITY
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE COPYRIGHT HOLDERS SHALL
+NOT BE LIABLE FOR DAMAGES ARISING FROM USE OF OR INABILITY TO USE THE MATERIALS.
+
+7. PERMISSIONS
+To request a commercial license, educational deployment permission, substantial
+reuse, collaboration or another exception, contact the repository maintainer
+privately through https://github.com/DIVYANK-BHARDWAJ.
+
+This document is a proprietary copyright notice, not an OSI-approved open-source
+license. Some rights, including those conferred by applicable law or GitHub's
+Terms of Service, may apply independently of this notice.
